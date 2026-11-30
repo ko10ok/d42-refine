@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "d42-refine"
+dynamic = ["version"]
+description = "Schema refinement for d42: narrow one schema with another schema or with data"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "Apache-2.0" }
+authors = [
+    { name = "Sagitov Yuriy", email = "pro100.ko10ok@gmail.com" },
+]
+keywords = ["d42", "schema", "validation", "refinement", "substitution"]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
+dependencies = [
+    "d42>=2.4,<3.0",
+    "niltype>=0.3,<2.0",
+    "th>=0.3,<1.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/ko10ok/d42-refine"
+GitHub = "https://github.com/ko10ok/d42-refine"
+
+[project.optional-dependencies]
+dev = [
+    "baby-steps==1.3.1",
+    "flake8==7.1.1",
+    "isort==5.13.2",
+    "mypy==1.11.2",
+    "pytest==8.3.3",
+    "pytest-cov==5.0.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["d42_refine*"]
+
+[tool.setuptools.package-data]
+d42_refine = ["py.typed", "version", "llms.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = []
+python_functions = ["test_*"]
+
+[tool.mypy]
+strict = true
+ignore_missing_imports = false
+
+[tool.isort]
+line_length = 99
+multi_line_output = 3
+include_trailing_comma = true
+skip = "__pycache__"
