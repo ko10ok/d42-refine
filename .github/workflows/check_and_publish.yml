@@ -1,0 +1,116 @@
+name: Check and publish
+
+on:
+  push:
+    branches:
+      - "main"
+      - "base"
+    tags:
+      - "v*.*.*"
+      - "v*.*.*a*"
+      - "v*.*.*b*"
+      - "v*.*.*rc*"
+  pull_request:
+    branches:
+      - "**"
+  workflow_dispatch:
+    inputs:
+      publish_alpha:
+        description: "Publish alpha package to PyPI"
+        type: boolean
+        default: false
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Check out the repo
+      uses: actions/checkout@v7
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+    - name: Install dependencies
+      run: make install
+    - name: Lint
+      run: make lint
+
+  tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12"]
+    steps:
+    - name: Check out the repo
+      uses: actions/checkout@v7
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v7
+      with:
+        python-version: ${{ matrix.python-version }}
+    - name: Install dependencies
+      run: make install
+    - name: Test
+      run: make coverage
+
+  publish_pypi:
+    runs-on: ubuntu-24.04
+    needs: [lint, tests]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+    - name: Determine version type
+      id: version_type
+      run: |
+        TAG_NAME=${GITHUB_REF#refs/tags/}
+        echo "Tag name: $TAG_NAME"
+        if [[ "$TAG_NAME" =~ (a|b|rc)[0-9]+$ ]]; then
+          SUFFIX=$(echo "$TAG_NAME" | sed -E 's/v[0-9]+\.[0-9]+\.[0-9]+(.*)/\1/')
+          echo "ext_version=$SUFFIX" >> $GITHUB_OUTPUT
+          echo "Pre-release suffix: $SUFFIX"
+        else
+          echo "ext_version=" >> $GITHUB_OUTPUT
+          echo "Stable release"
+        fi
+    - name: Build
+      env:
+        EXT_VERSION: ${{ steps.version_type.outputs.ext_version }}
+      run: make build
+    - name: Publish
+      uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish_alpha_pypi:
+    runs-on: ubuntu-24.04
+    needs: [lint, tests]
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_alpha
+    environment: manual-gate
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+    - name: Generate alpha version suffix
+      id: alpha_version
+      run: |
+        ALPHA_NUM=$((RANDOM % 9000 + 1000))
+        echo "alpha_num=$ALPHA_NUM" >> $GITHUB_OUTPUT
+        echo "Generated alpha suffix: a$ALPHA_NUM"
+    - name: Build
+      env:
+        EXT_VERSION: "a${{ steps.alpha_version.outputs.alpha_num }}"
+      run: make build
+    - name: Publish
+      uses: pypa/gh-action-pypi-publish@release/v1
