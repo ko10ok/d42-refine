@@ -9,7 +9,7 @@ install:
 .PHONY: build
 build:
 	pip3 install --quiet --upgrade pip
-	pip3 install --quiet --upgrade setuptools wheel twine
+	pip3 install --quiet --upgrade build setuptools wheel twine
 	python3 -m build
 
 .PHONY: publish
