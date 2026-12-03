@@ -1,0 +1,186 @@
+import pytest
+from d42 import schema, validate
+from d42.declaration.errors import DeclarationError
+from pytest import raises
+
+from d42_refine import RefinementError, patch, refine
+
+
+@pytest.mark.parametrize(("current", "patch_schema", "expected"), [
+    (
+        schema.str.len(1, 500),
+        patch.str,
+        schema.str.len(1, 500),
+    ),
+    (
+        schema.str.len(1, 500),
+        patch.str.len(1, 2),
+        schema.str.len(1, 2),
+    ),
+    (
+        schema.str.len(1, 500),
+        patch.str.min_len(2).max_len(400),
+        schema.str.min_len(2).max_len(400),
+    ),
+    (
+        schema.str.len(1, 500).alphabet("abc"),
+        patch.str.len(1, 2),
+        schema.str.len(1, 2).alphabet("abc"),
+    ),
+    (
+        schema.str.len(1, 500).alphabet("abc"),
+        patch.str.alphabet("ab"),
+        schema.str.len(1, 500).alphabet("ab"),
+    ),
+    (
+        schema.str.len(5),
+        patch.str.len(5),
+        schema.str.len(5),
+    ),
+    (
+        schema.str.alphabet("abc"),
+        patch.str.alphabet("abc"),
+        schema.str.alphabet("abc"),
+    ),
+    (
+        schema.str.substr("abc"),
+        patch.str.substr("abcd"),
+        schema.str.substr("abcd"),
+    ),
+    (
+        schema.str.substr("abc"),
+        patch.str.substr("abc"),
+        schema.str.substr("abc"),
+    ),
+    (
+        schema.str.pattern("^a+$"),
+        patch.str.pattern("^a+$"),
+        schema.str.pattern("^a+$"),
+    ),
+])
+def test_str_patch_narrows(current, patch_schema, expected):
+    assert refine(current, patch_schema) == expected
+
+
+@pytest.mark.parametrize(("current", "patch_schema"), [
+    (schema.str.len(1, 500), patch.str.len(0, 2)),
+    (schema.str.len(1, 500), patch.str.len(1, 501)),
+    (schema.str.len(1, 500), patch.str.len(5, 3)),
+    (schema.str.len(5), patch.str.len(4, 5)),
+    (schema.str.len(5), patch.str.len(5, 6)),
+    (schema.str.len(5), patch.str.len(4)),
+    (schema.str.len(5), patch.str.len(6)),
+    (schema.str.alphabet("abc"), patch.str.alphabet("abcd")),
+    (schema.str.alphabet("abc"), patch.str.alphabet("abd")),
+    (schema.str.substr("abc"), patch.str.substr("bc")),
+    (schema.str.pattern("^a+$"), patch.str.pattern("^a{1,2}$")),
+])
+def test_str_patch_widens_error(current, patch_schema):
+    with raises(RefinementError):
+        refine(current, patch_schema)
+
+
+@pytest.mark.parametrize(("current", "patch_schema"), [
+    (schema.str.substr("abc"), patch.str.max_len(2)),
+    (schema.str.alphabet("ab"), patch.str.substr("abc")),
+    (schema.str.alphabet("ab"), patch.str("abc")),
+    (schema.str.pattern("^a+$"), patch.str("bbb")),
+    (schema.str, patch.str.substr("abc").max_len(2)),
+    (schema.str, patch.str.alphabet("ab").substr("abc")),
+])
+def test_str_patch_cross_property_contradiction_error(current, patch_schema):
+    with raises(RefinementError):
+        refine(current, patch_schema)
+
+
+def test_str_patch_value_is_checked_against_inherited_properties():
+    current = schema.str.len(1, 5).alphabet("abc")
+
+    res = refine(current, patch.str("abc"))
+
+    assert not validate(res, "abc").has_errors()
+    assert validate(res, "abd").has_errors()
+    assert validate(res, "abcd").has_errors()
+
+    with raises(RefinementError):
+        refine(current, patch.str("abcd"))
+
+
+def test_str_patch_value_with_contradicting_length_error():
+    with raises(RefinementError):
+        refine(schema.str, patch.str("abc").max_len(2))
+
+
+def test_str_patch_value_with_contradicting_alphabet_error():
+    with raises(RefinementError):
+        refine(schema.str, patch.str("abc").alphabet("ab"))
+
+
+def test_str_patch_value_with_contradicting_substr_error():
+    with raises(RefinementError):
+        refine(schema.str, patch.str("abc").substr("d"))
+
+
+def test_str_patch_pattern_with_length_error():
+    with raises((DeclarationError, RefinementError)):
+        refine(schema.str, patch.str.pattern("^a+$").len(1, 2))
+
+
+def test_str_patch_empty_alphabet_with_nonzero_length_error():
+    with raises(RefinementError):
+        refine(schema.str.len(1, 5), patch.str.alphabet(""))
+
+
+def test_str_patch_empty_alphabet_with_zero_length():
+    assert refine(
+        schema.str.len(0, 5),
+        patch.str.alphabet(""),
+    ) == schema.str.len(0, 5).alphabet("")
+
+
+@pytest.mark.parametrize(("current", "patch_schema", "expected"), [
+    (
+        schema.bytes.len(1, 5),
+        patch.bytes,
+        schema.bytes.len(1, 5),
+    ),
+    (
+        schema.bytes.len(1, 5),
+        patch.bytes.len(1, 2),
+        schema.bytes.len(1, 2),
+    ),
+    (
+        schema.bytes.len(1, 5),
+        patch.bytes.min_len(2).max_len(4),
+        schema.bytes.min_len(2).max_len(4),
+    ),
+])
+def test_bytes_patch_narrows(current, patch_schema, expected):
+    assert refine(current, patch_schema) == expected
+
+
+@pytest.mark.parametrize(("current", "patch_schema"), [
+    (schema.bytes.len(1, 5), patch.bytes.len(0, 2)),
+    (schema.bytes.len(1, 5), patch.bytes.len(1, 6)),
+    (schema.bytes.len(1, 5), patch.bytes.len(4, 2)),
+    (schema.bytes(b"abc"), patch.bytes(b"abcd")),
+])
+def test_bytes_patch_widens_error(current, patch_schema):
+    with raises(RefinementError):
+        refine(current, patch_schema)
+
+
+def test_bytes_patch_value_checked_against_length():
+    current = schema.bytes.len(1, 5)
+
+    assert refine(current, patch.bytes(b"abc")) == schema.bytes(b"abc")
+
+    with raises(RefinementError):
+        refine(current, patch.bytes(b"abcdef"))
+
+
+def test_bytes_patch_does_not_mix_with_str():
+    with raises(RefinementError):
+        refine(schema.bytes, patch.str)
+    with raises(RefinementError):
+        refine(schema.str, patch.bytes)
