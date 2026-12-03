@@ -67,16 +67,12 @@ def test_int_fixed_value_requires_narrow_value():
         refine(base, schema.int.min(3))
 
 
-def test_bool_is_int_refinement():
+def test_bool_inside_int_range_is_not_refinement_error():
     with given:
         base = schema.int.min(0).max(1)
-        narrow = schema.bool(True)
 
-    with when:
-        res = refine(base, narrow)
-
-    with then:
-        assert res == schema.bool(True)
+    with when, raises(RefinementError):
+        refine(base, schema.bool(True))
 
 
 def test_bool_is_not_int_refinement_error():
@@ -160,17 +156,13 @@ def test_datetime_refinement():
         assert res == schema.datetime(value)
 
 
-def test_datetime_is_date_refinement():
+def test_datetime_is_not_date_refinement_error():
     with given:
         value = datetime(2024, 1, 1, 12, 30)
         base = schema.date
-        narrow = schema.datetime(value)
 
-    with when:
-        res = refine(base, narrow)
-
-    with then:
-        assert res == schema.datetime(value)
+    with when, raises(RefinementError):
+        refine(base, schema.datetime(value))
 
 
 def test_date_is_not_datetime_refinement_error():

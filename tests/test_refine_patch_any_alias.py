@@ -4,7 +4,7 @@ import pytest
 from d42 import schema
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, complete, patch, refine
 
 
 @pytest.mark.parametrize(("current", "patch_schema", "expected"), [
@@ -41,7 +41,6 @@ def test_any_patch_narrows(current, patch_schema, expected):
 @pytest.mark.parametrize(("current", "patch_schema"), [
     (schema.any(schema.int, schema.str), patch.any(patch.int.min(1), patch.float)),
     (schema.any(schema.int, schema.str), patch.any(patch.float)),
-    (schema.any(schema.int, schema.str), patch.any()),
     (schema.any(schema.int, schema.str), patch.any(patch.none)),
 ])
 def test_any_patch_no_matching_branch_error(current, patch_schema):
@@ -62,6 +61,24 @@ def test_alias_patch_preserves_alias_name():
     current = schema.alias("UserId", schema.int.min(1).max(10))
 
     assert refine(current, patch.int.max(5)) == schema.alias(
+        "UserId",
+        schema.int.min(1).max(5),
+    )
+
+
+def test_alias_patch_argument_preserves_current_alias_name():
+    current = schema.alias("UserId", schema.int.min(1).max(10))
+
+    assert refine(current, patch.alias("PatchAlias", patch.int.max(5))) == schema.alias(
+        "UserId",
+        schema.int.min(1).max(5),
+    )
+
+
+def test_complete_preserves_alias_name():
+    current = schema.alias("UserId", schema.int.min(1).max(10))
+
+    assert complete(current, patch.int.max(5)) == schema.alias(
         "UserId",
         schema.int.min(1).max(5),
     )

@@ -1,6 +1,7 @@
 import pytest
 from baby_steps import given, then, when
 from d42 import schema, validate
+from d42.declaration.errors import DeclarationError
 from pytest import raises
 
 from d42_refine import RefinementError, is_refinement, patch, refine
@@ -108,12 +109,18 @@ def test_int_patch_keeps_fixed_value_inside_range(current, patch_schema):
     (schema.int(5), patch.int(6)),
     (schema.int(5), patch.int.min(6)),
     (schema.int(5), patch.int.max(4)),
-    (schema.int(5), patch.int(5).min(6)),
-    (schema.int(5), patch.int(5).max(4)),
 ])
 def test_int_patch_fixed_value_outside_patch_error(current, patch_schema):
     with raises(RefinementError):
         refine(current, patch_schema)
+
+
+def test_int_patch_value_and_bound_contradiction_is_declaration_error():
+    with raises(DeclarationError):
+        patch.int(5).min(6)
+
+    with raises(DeclarationError):
+        patch.int(5).max(4)
 
 
 @pytest.mark.parametrize(("current", "patch_schema"), [

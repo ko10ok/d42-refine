@@ -30,6 +30,7 @@ from niltype import Nil, Nilable
 from th import PathHolder
 
 from ._errors import RefinementError, make_refinement_error
+from ._patch import Patch
 
 __all__ = ("Refiner", "is_refinement", "refine",)
 
@@ -157,6 +158,12 @@ class Refiner:
             return cast(GenericSchema, refine_method(self, narrow=narrow, path=path))
 
         if type(schema) is type(narrow) and schema.props == narrow.props:
+            return schema.__class__(narrow.props)
+
+        if type(schema) is type(narrow) and getattr(narrow, "_d42_patch_completed", False):
+            validate_hook = getattr(narrow, "__d42_validate_props__", None)
+            if validate_hook is not None:
+                validate_hook(narrow.props)
             return schema.__class__(narrow.props)
 
         raise make_refinement_error(
@@ -292,6 +299,8 @@ class Refiner:
                 path,
                 f"{_schema_name(narrow)} allows longer values than {_schema_name(base)}",
             )
+        if (narrow_high is not None) and (narrow_low > narrow_high):
+            raise make_refinement_error(path, "refined value range is empty")
 
     def visit_none(self, schema: NoneSchema, *,
                    narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> NoneSchema:
@@ -305,13 +314,6 @@ class Refiner:
 
     def visit_int(self, schema: IntSchema, *,
                   narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> IntSchema:
-        if isinstance(narrow, BoolSchema):
-            narrow_value = narrow.props.value
-            values = [True, False] if narrow_value is Nil else [narrow_value]
-            for value in values:
-                self._assert_accepts(schema, value, path)
-            return cast(IntSchema, narrow.__class__(narrow.props))
-
         self._expect(schema, narrow, IntSchema, path)
         return cast(IntSchema, self._refine_ordered(schema, narrow, path))
 
@@ -672,6 +674,8 @@ class Refiner:
                 path,
                 "ListSchema allows longer lists than the base schema",
             )
+        if (narrow_high is not None) and (narrow_low > narrow_high):
+            raise make_refinement_error(path, "refined list length range is empty")
 
         base_kind = base_shape.kind
         narrow_kind = narrow_shape.kind
@@ -868,18 +872,6 @@ class Refiner:
 
     def visit_date(self, schema: DateSchema, *,
                    narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> DateSchema:
-        if isinstance(narrow, DateTimeSchema):
-            narrow_value = narrow.props.value
-            if narrow_value is Nil:
-                if schema.props.value is not Nil:
-                    raise make_refinement_error(
-                        path,
-                        "DateTimeSchema must fix value to be a subset of the fixed DateSchema",
-                    )
-                return cast(DateSchema, narrow.__class__(narrow.props))
-            self._assert_accepts(schema, narrow_value, path)
-            return cast(DateSchema, narrow.__class__(narrow.props))
-
         self._expect(schema, narrow, DateSchema, path)
         return cast(DateSchema, self._refine_value(schema, narrow, path))
 
@@ -891,10 +883,18 @@ def refine(schema: GenericSchema, narrow: Any) -> GenericSchema:
     """Refine ``schema`` with a narrower schema or with data.
 
     When ``narrow`` is a schema, the result is the intersection of both schemas.
+    When ``narrow`` is a :class:`Patch`, the patch is first completed with the
+    relevant parts of ``schema`` and then refined strictly.
     When ``narrow`` is data, it is equivalent to ``d42.substitution.substitute``.
     """
     if not isinstance(schema, Schema):
         raise TypeError(f"{schema!r} is not a schema")
+
+    if isinstance(narrow, Patch):
+        from ._patcher import complete
+
+        narrow = complete(schema, narrow)
+
     return _refiner.refine(schema, narrow)
 
 

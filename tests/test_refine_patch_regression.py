@@ -7,6 +7,7 @@ from d42_refine import (
     RefinementError,
     disable_schema_substitution,
     enable_schema_substitution,
+    patch,
     refine,
 )
 
@@ -39,6 +40,18 @@ def test_percent_operator_still_refines_schemas():
         disable_schema_substitution()
 
     assert res == narrow
+
+
+def test_percent_operator_refines_patches():
+    current = schema.int.min(1).max(10)
+
+    enable_schema_substitution()
+    try:
+        res = current % patch.int.max(5)
+    finally:
+        disable_schema_substitution()
+
+    assert res == schema.int.min(1).max(5)
 
 
 def test_percent_operator_does_not_change_data_substitution():

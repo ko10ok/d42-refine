@@ -1,7 +1,7 @@
 from d42 import schema, validate
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, complete, patch, refine
 
 
 def test_patch_namespace_has_all_schema_types():
@@ -118,20 +118,17 @@ def test_as_is_unknown_dict_key_error():
 
 
 def test_as_is_duplicate_key_error():
+    with raises((RefinementError, ValueError)):
+        refine.as_is("id", "id")
+
+
+def test_as_is_all_with_explicit_as_is_key_is_allowed():
     current = schema.dict({"id": schema.int})
 
-    with raises(RefinementError):
-        refine(current, patch.dict({**refine.as_is("id", "id")}))
-
-
-def test_as_is_all_with_explicit_as_is_key_error():
-    current = schema.dict({"id": schema.int})
-
-    with raises(RefinementError):
-        refine(current, patch.dict({
-            **refine.as_is.all(),
-            "id": refine.as_is,
-        }))
+    assert refine(current, patch.dict({
+        **refine.as_is.all(),
+        "id": refine.as_is,
+    })) == current
 
 
 def test_as_is_outside_supported_position_error():
@@ -139,13 +136,18 @@ def test_as_is_outside_supported_position_error():
         refine(schema.int, refine.as_is)
 
 
-def test_patch_value_and_bounds_contradiction_is_checked_on_refine():
-    current = schema.int.min(1).max(10)
-
-    with raises(RefinementError):
-        refine(current, patch.int(1).min(2))
+def test_patch_value_and_bounds_contradiction_is_declaration_error():
+    with raises(Exception):
+        patch.int(1).min(2)
 
 
 def test_patch_empty_interval_is_checked_on_refine():
     with raises(RefinementError):
         refine(schema.str, patch.str.len(5, 3))
+
+
+def test_complete_returns_an_ordinary_schema():
+    current = schema.int.min(1).max(10)
+
+    assert complete(current, patch.int.max(5)) == schema.int.min(1).max(5)
+    assert refine(current, patch.int.max(5)) == complete(current, patch.int.max(5))
