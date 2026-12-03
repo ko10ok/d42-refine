@@ -90,6 +90,9 @@ refine(schema.int, 5)  # schema.int(5)
 ## Patch semantics
 
 - Omitted scalar and list properties inherit from the current schema.
+- Use `refine.as_is` as a length bound to inherit it:
+  `patch.str.len(4, refine.as_is)` keeps the current maximum,
+  `patch.str.len(refine.as_is, 10)` keeps the current minimum.
 - Dict keys are not inherited implicitly. Use `refine.as_is` per key or
   `refine.as_is.all()`.
 - List positions are patched positionally; use `refine.as_is` to keep one.

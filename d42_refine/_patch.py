@@ -95,6 +95,15 @@ class Patch:
             raise TypeError(f"{target!r} did not return a schema")
         return Patch(result)
 
+    def len(self, *args: Any, **kwargs: Any) -> "Patch":
+        method = getattr(self.schema, "len", None)
+        if method is None:
+            raise AttributeError(f"{self.schema!r} has no len")
+        if args and all(is_as_is(arg) for arg in args):
+            return Patch(self.schema.__class__(self.schema.props))
+        translated = tuple(... if is_as_is(arg) else arg for arg in args)
+        return Patch(method(*translated, **kwargs))
+
     def min_len(self, value: int) -> "Patch":
         if not hasattr(self.schema.props, "min_len"):
             raise AttributeError(f"{self.schema!r} has no min_len")

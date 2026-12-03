@@ -203,6 +203,30 @@ def test_list_patch_unique_is_inherited():
     assert res == schema.list([schema.int.min(1)]).unique()
 
 
+def test_list_patch_partial_length_inherits_max():
+    current = schema.list(schema.int).len(1, 5)
+
+    res = refine(current, patch.list.len(2, refine.as_is))
+
+    assert res == schema.list(schema.int).len(2, 5)
+
+
+def test_list_patch_partial_length_inherits_min():
+    current = schema.list(schema.int).len(1, 5)
+
+    res = refine(current, patch.list.len(refine.as_is, 4))
+
+    assert res == schema.list(schema.int).len(1, 4)
+
+
+def test_list_patch_partial_length_all_as_is_is_a_noop():
+    current = schema.list(schema.int).len(1, 5)
+
+    res = refine(current, patch.list.len(refine.as_is, refine.as_is))
+
+    assert res == current
+
+
 def test_list_patch_elements_inherit_length():
     current = schema.list([..., schema.int, ...]).len(1, 5)
 

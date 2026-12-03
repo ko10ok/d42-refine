@@ -83,6 +83,13 @@ refine(schema.list([schema.int, schema.str]), patch.list([
     refine.as_is,
     patch.str.len(1, 5),
 ]))
+
+# override only one length bound
+refine(schema.str.len(1, 500), patch.str.len(4, refine.as_is))
+# schema.str.len(4, 500)
+
+refine(schema.str.len(1, 500), patch.str.len(refine.as_is, 100))
+# schema.str.len(1, 100)
 ```
 
 ### Patch rules
