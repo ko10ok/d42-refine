@@ -1,0 +1,127 @@
+# Combining conditions
+
+`refine.combine(...)` applies several narrowing conditions to the same base
+without collapsing them into one schema. A value must satisfy every condition.
+This is useful when no single d42 schema can express the intersection.
+
+```python
+from d42 import schema, validate
+from d42_refine import RefinementError, patch, refine
+```
+
+## Common cases
+
+### Independent checks on one value
+
+```python
+result = refine(schema.str, refine.combine(
+    schema.str.len(10),
+    schema.str.contains("a"),
+    schema.str.contains("b"),
+))
+
+assert not validate(result, "abcdefghij").has_errors()
+assert validate(result, "abcdefghi").has_errors()   # wrong length
+assert validate(result, "bcdefghijk").has_errors()  # no "a"
+```
+
+### Patch conditions are resolved against the base, not each other
+
+```python
+base = schema.str.len(5, 10)
+
+result = refine(base, refine.combine(
+    patch.str.len(7),
+    patch.str.contains("a"),
+))
+# both patches are resolved independently against base
+
+assert not validate(result, "abcdefg").has_errors()
+assert validate(result, "abcdefgh").has_errors()  # len is 8
+```
+
+### A single condition collapses
+
+```python
+condition = schema.str.len(3)
+
+refine.combine(condition) is condition  # True
+```
+
+### Nested combinations are flattened
+
+```python
+refine.combine(
+    schema.str.len(3),
+    refine.combine(schema.str.contains("a"), schema.str.contains("b")),
+)
+# refine.combine(
+#     schema.str.len(3),
+#     schema.str.contains("a"),
+#     schema.str.contains("b"),
+# )
+```
+
+### Conditions may be schemas or patches
+
+```python
+refine(schema.str, refine.combine(
+    schema.str.len(3),
+    patch.str.contains("a"),
+))
+```
+
+### Validation reports all failing conditions
+
+```python
+result = refine(schema.str, refine.combine(
+    schema.str.len(3),
+    schema.str.contains("a"),
+    schema.str.contains("b"),
+))
+
+validate(result, "xy")
+# Value at _ does not satisfy all combined schemas:
+#   Schema 1: ...
+#   Schema 2: ...
+#   Schema 3: ...
+```
+
+Only failing conditions are printed; numbering follows the original condition
+index.
+
+### Resolution errors point at the condition
+
+```python
+refine(schema.str("abc"), refine.combine(
+    patch.str.len(3),
+    patch.str.contains("d"),
+))
+# RefinementError: $[1]: ...
+```
+
+### Patches apply to every member
+
+```python
+combination = refine(schema.int, refine.combine(
+    schema.int.min(1),
+    schema.int.max(10),
+))
+
+refine(combination, patch.int(5))
+# the pinned value 5 must satisfy both members
+```
+
+Substitution works the same way: the value is substituted into every member.
+
+## Things to know
+
+- Conditions must be applied to a base first. An unresolved combination that
+  still contains patches raises `TypeError` when validated, substituted, or
+  faked.
+- `refine.combine()` with no conditions raises `ValueError`.
+- `refine.as_is` and raw data are rejected as conditions.
+- Empty intersections are allowed at construction time; they are not detected
+  eagerly.
+- `fake` and `~CombineSchema` are not supported and raise `NotImplementedError`.
+- Condition order is significant for equality.
