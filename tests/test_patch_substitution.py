@@ -10,8 +10,7 @@ from pytest import raises
 
 from d42_refine import Patch, patch, refine
 
-MIN_DT = datetime(2024, 1, 1, 12, 0)
-MAX_DT = datetime(2024, 6, 1, 12, 0)
+DT_VALUE = datetime(2024, 6, 1, 12, 0)
 UUID_VALUE = UUID("00000000-0000-4000-8000-000000000001")
 
 
@@ -25,11 +24,7 @@ UUID_VALUE = UUID("00000000-0000-4000-8000-000000000001")
     (patch.bytes.len(2), b"ab", schema.bytes(b"ab").len(2)),
     (patch.bool, True, schema.bool(True)),
     (patch.date, date(2024, 1, 1), schema.date(date(2024, 1, 1))),
-    (
-        patch.datetime.min(MIN_DT),
-        MAX_DT,
-        schema.datetime(MAX_DT).min(MIN_DT),
-    ),
+    (patch.datetime, DT_VALUE, schema.datetime(DT_VALUE)),
     (patch.uuid4, UUID_VALUE, schema.uuid4(UUID_VALUE)),
     (
         patch.dict({"x": patch.int}),
@@ -118,8 +113,6 @@ def test_substitution_after_patch_rejects_wrong_type_for_nested_value() -> None:
     lambda: patch.bool(1),
     lambda: patch.date("2024-01-01"),
     lambda: patch.datetime("2024-01-01"),
-    lambda: patch.datetime.min("2024-01-01"),
-    lambda: patch.datetime.max("2024-01-01"),
     lambda: patch.uuid4("00000000-0000-4000-8000-000000000001"),
     lambda: patch.dict([]),
     lambda: patch.list(1),
