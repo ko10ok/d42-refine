@@ -73,8 +73,8 @@ def test_list_combine():
     base = schema.list(schema.int)
 
     result = refine(base, refine.combine(
-        schema.list.len(2),
-        schema.list(schema.int.min(1)),
+        patch.list.len(2),
+        patch.list(patch.int.min(1)),
     ))
 
     assert not validate(result, [1, 2]).has_errors()
@@ -127,8 +127,8 @@ def test_alias_combine():
     base = schema.alias("UserId", schema.int.min(1))
 
     result = refine(base, refine.combine(
-        schema.int.min(5),
-        schema.int.max(10),
+        patch.int.min(5),
+        patch.int.max(10),
     ))
 
     assert not validate(result, 7).has_errors()
@@ -196,8 +196,8 @@ def test_combine_patch_conditions_support_as_is():
     })
 
     result = refine(base, refine.combine(
-        patch.dict({"id": patch.int.max(5), "name": refine.as_is}),
-        patch.dict({"id": refine.as_is, "name": schema.str.len(3)}),
+        patch.dict({"id": patch.int.max(5)}),
+        patch.dict({"name": patch.str.len(3)}),
     ))
 
     assert not validate(result, {"id": 5, "name": "abc"}).has_errors()
@@ -207,8 +207,8 @@ def test_combine_patch_conditions_support_as_is():
 
 def test_is_refinement_with_combine():
     base = schema.str.len(5, 10)
-    valid = refine.combine(schema.str.len(7), schema.str.contains("a"))
-    invalid = refine.combine(schema.str.len(7), schema.str)
+    valid = refine.combine(schema.str.len(7), patch.str.contains("a"))
+    invalid = refine.combine(schema.str.len(7), schema.str.contains("a"))
 
     assert is_refinement(base, valid)
     assert not is_refinement(base, invalid)

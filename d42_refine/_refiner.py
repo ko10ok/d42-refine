@@ -31,7 +31,7 @@ from th import PathHolder
 
 from ._combine import CombineSchema, refine_combine_base, resolve_combine
 from ._errors import RefinementError, make_refinement_error
-from ._patch import Patch
+from ._patch import Patch, is_all_keys, is_as_is
 
 __all__ = ("Refiner", "is_refinement", "refine",)
 
@@ -755,10 +755,26 @@ class Refiner:
                 f"DictSchema can not be refined with {_schema_name(narrow)}",
             )
 
-        if self._dict_is_any(schema.props.keys):
+        if schema.props.keys is Nil:
+            if narrow.props.keys is Nil:
+                return cast(DictSchema, self._copy(narrow))
+
+            narrow_keys = cast(Dict[Any, Any], narrow.props.keys)
+            if any(is_all_keys(key) for key in narrow_keys):
+                filtered = {
+                    key: value
+                    for key, value in narrow_keys.items()
+                    if not is_all_keys(key)
+                }
+                if len(filtered) == 0:
+                    return cast(DictSchema, self._copy(schema))
+                narrow = narrow.__class__(narrow.props.update(keys=filtered))
+
             return cast(DictSchema, self._copy(narrow))
 
         if narrow.props.keys is Nil:
+            if self._dict_is_any(schema.props.keys):
+                return cast(DictSchema, self._copy(narrow))
             raise make_refinement_error(
                 path,
                 "DictSchema allows arbitrary keys but the base schema does not",
@@ -766,6 +782,7 @@ class Refiner:
 
         base_keys = cast(Dict[Any, Any], schema.props.keys)
         narrow_keys = cast(Dict[Any, Any], narrow.props.keys)
+        keep_all = any(is_all_keys(key) for key in narrow_keys)
 
         base_has_wildcard = ... in base_keys
         narrow_has_wildcard = ... in narrow_keys
@@ -779,10 +796,15 @@ class Refiner:
 
         for key, (base_value, base_flag) in base_keys.items():
             if is_ellipsis(key):
+                if keep_all or narrow_has_wildcard:
+                    result[key] = (base_value, base_flag)
                 continue
             base_mode = _key_mode(base_flag)
             if key in narrow_keys:
                 narrow_value, narrow_flag = narrow_keys[key]
+                if is_as_is(narrow_value):
+                    result[key] = (base_value, base_flag)
+                    continue
                 narrow_mode = _key_mode(narrow_flag)
                 mode = self._combine_key_modes(base_mode, narrow_mode, _child(path, key), key)
                 if mode == "absent":
@@ -790,6 +812,8 @@ class Refiner:
                 else:
                     refined = self._refine(base_value, narrow_value, _child(path, key))
                     result[key] = (refined, _flag_from_mode(mode))
+            elif keep_all:
+                result[key] = (base_value, base_flag)
             elif base_mode == "absent":
                 if narrow_has_wildcard:
                     raise make_refinement_error(
@@ -807,10 +831,15 @@ class Refiner:
                 )
 
         for key, (narrow_value, narrow_flag) in narrow_keys.items():
-            if is_ellipsis(key):
+            if is_ellipsis(key) or is_all_keys(key):
                 continue
             if key in base_keys:
                 continue
+            if is_as_is(narrow_value):
+                raise make_refinement_error(
+                    _child(path, key),
+                    f"key {key!r} is unknown for the base schema",
+                )
             if not base_has_wildcard:
                 raise make_refinement_error(
                     _child(path, key),
@@ -822,7 +851,7 @@ class Refiner:
             else:
                 result[key] = (narrow_value, _flag_from_mode(mode))
 
-        if base_has_wildcard and narrow_has_wildcard:
+        if base_has_wildcard and (keep_all or narrow_has_wildcard):
             result[...] = (..., False)
 
         return narrow.__class__(narrow.props.update(keys=result))

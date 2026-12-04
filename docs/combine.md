@@ -62,14 +62,29 @@ refine.combine(
 # )
 ```
 
-### Conditions may be schemas or patches
+### Schemas are complete, patches are partial
+
+A schema condition must not widen the base on its own. A patch condition is
+completed with the base first, so it inherits omitted properties.
 
 ```python
-refine(schema.str, refine.combine(
-    schema.str.len(3),
+base = schema.str.len(5, 10)
+
+refine(base, refine.combine(
+    schema.str.len(7),
     patch.str.contains("a"),
 ))
+# schema.str.len(7) is complete, patch.str.contains("a") inherits len(5, 10)
+
+refine(base, refine.combine(
+    schema.str.len(7),
+    schema.str.contains("a"),
+))
+# RefinementError: schema.str.contains("a") also allows shorter strings
 ```
+
+This is the same rule as `refine(base, condition)`: schemas are complete,
+patches are partial.
 
 ### Validation reports all failing conditions
 
@@ -120,8 +135,10 @@ Substitution works the same way: the value is substituted into every member.
   still contains patches raises `TypeError` when validated, substituted, or
   faked.
 - `refine.combine()` with no conditions raises `ValueError`.
-- `refine.as_is` and raw data are rejected as conditions.
+- `patch.as_is`, `patch.absent`, `patch.required`, and raw data are rejected as
+  conditions.
 - Empty intersections are allowed at construction time; they are not detected
   eagerly.
 - `fake` and `~CombineSchema` are not supported and raise `NotImplementedError`.
-- Condition order is significant for equality.
+- Validation always checks every condition and reports all failures, regardless
+  of order. Order is significant only for equality and representation.

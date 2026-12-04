@@ -148,7 +148,6 @@ def test_custom_schema_nested_in_dict_uses_hooks():
     })
     patch_schema = patch.dict({
         "box": patch.custom(box(min=5)),
-        "name": refine.as_is,
     })
 
     assert refine(current, patch_schema) == schema.dict({
@@ -164,7 +163,6 @@ def test_custom_schema_nested_error_has_key_path():
     })
     patch_schema = patch.dict({
         "box": patch.custom(box(min=0)),
-        "name": refine.as_is,
     })
 
     with raises(RefinementError) as exception:
@@ -177,7 +175,7 @@ def test_custom_schema_nested_in_list_uses_hooks():
     current = schema.list([box(min=1, max=10), box(min=1, max=10)])
     patch_schema = patch.list([
         patch.custom(box(min=5)),
-        refine.as_is,
+        patch.as_is,
     ])
 
     assert refine(current, patch_schema) == schema.list([

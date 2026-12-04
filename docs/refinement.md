@@ -4,6 +4,11 @@
 an ordinary d42 schema: `validate`, `fake`, `represent`, and substitution work
 as usual.
 
+A schema is always complete. `refine` does not inherit omitted properties from
+`base`: `narrow` must already be a subset on its own. Use `patch.*` when you
+want to change only part of the current schema; see
+[Partial patches](patches.md).
+
 ```python
 from d42 import optional, schema
 from d42_refine import RefinementError, refine

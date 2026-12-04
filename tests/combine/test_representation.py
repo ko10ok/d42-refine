@@ -60,8 +60,8 @@ def test_combine_representation_with_dict_members():
 def test_combine_representation_with_list_members():
     base = schema.list(schema.int)
     combination = refine(base, refine.combine(
-        schema.list.len(2),
-        schema.list(schema.int.min(1)),
+        patch.list.len(2),
+        patch.list(patch.int.min(1)),
     ))
 
     text = repr(combination)

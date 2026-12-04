@@ -1,7 +1,6 @@
 # Custom types
 
-Custom d42 schemas can take part in refinement and partial patching through
-optional hooks.
+Custom d42 schemas can take part in refinement through optional hooks.
 
 ## Refinement hook
 

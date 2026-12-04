@@ -7,7 +7,6 @@ from d42.validation.errors import SchemaMismatchValidationError
 from niltype import Nil, Nilable
 from th import PathHolder
 
-from ._errors import make_refinement_error
 from ._patch import Patch, is_as_is
 
 __all__ = (
@@ -130,7 +129,7 @@ def combine(*conditions: Any) -> Any:
     flattened: List[Any] = []
     for condition in conditions:
         if is_as_is(condition):
-            raise ValueError("refine.as_is can not be used as a combine condition")
+            raise ValueError("patch.as_is can not be used as a combine condition")
         if isinstance(condition, CombineSchema):
             flattened.extend(condition.props.types)
         elif isinstance(condition, (Patch, Schema)):
@@ -146,19 +145,16 @@ def combine(*conditions: Any) -> Any:
 def _resolve_condition(refiner: Any, base: GenericSchema, condition: Any,
                        path: PathHolder) -> GenericSchema:
     if isinstance(condition, CombineSchema):
-        return cast(GenericSchema, resolve_combine(refiner, base, condition, path))
+        return resolve_combine(refiner, base, condition, path)
 
-    if isinstance(condition, (Patch, Schema)):
+    if isinstance(condition, Patch):
         from ._patcher import _patcher
 
         completed = _patcher._complete(base, condition, path)
-        resolved = cast(GenericSchema, refiner._refine(base, completed, path))
-        if isinstance(condition, Schema) and (resolved == base):
-            raise make_refinement_error(
-                path,
-                f"{condition.__class__.__name__} does not narrow the base schema",
-            )
-        return resolved
+        return cast(GenericSchema, refiner._refine(base, completed, path))
+
+    if isinstance(condition, Schema):
+        return cast(GenericSchema, refiner._refine(base, condition, path))
 
     raise TypeError(
         f"combine conditions must be a schema or patch, got {condition!r}"

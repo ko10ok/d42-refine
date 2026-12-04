@@ -4,8 +4,9 @@ from baby_steps import given, then, when
 from d42 import schema
 from d42.declaration import Props, Schema
 from pytest import raises
+from th import PathHolder
 
-from d42_refine import RefinementError, refine
+from d42_refine import Refiner, RefinementError, refine
 
 
 class EvenIntSchema(Schema[Props]):
@@ -63,3 +64,15 @@ def test_custom_schema_without_protocol_error():
 
     with when, raises(RefinementError):
         refine(BaseSchema(), NarrowSchema())
+
+
+def test_refinement_path_can_start_from_nested_field():
+    refiner = Refiner()
+    path = refiner.child_path(PathHolder(), "user")
+    base = schema.dict({"id": schema.int.min(1)})
+    narrow = schema.dict({"id": schema.int.min(0)})
+
+    with raises(RefinementError) as exception:
+        refiner.refine(base, narrow, path)
+
+    assert str(exception.value).startswith("$['user']['id']")

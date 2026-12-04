@@ -2,7 +2,7 @@ import pytest
 from d42 import schema
 from pytest import raises
 
-from d42_refine import CombineSchema, refine
+from d42_refine import CombineSchema, patch, refine
 
 
 def test_combine_requires_at_least_one_condition():
@@ -56,7 +56,7 @@ def test_combine_flattens_nested_combine_on_the_left():
 
 def test_combine_rejects_as_is():
     with raises(ValueError, match="as_is"):
-        refine.combine(refine.as_is)
+        refine.combine(patch.as_is)
 
 
 @pytest.mark.parametrize("condition", [42, "value", {}, [], None])

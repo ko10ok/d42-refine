@@ -1,12 +1,21 @@
 import builtins
-from typing import Any, Dict, cast
+from typing import Any, Dict, Tuple, cast
 
 from d42 import schema
 from d42.declaration import GenericSchema, Props, Schema
 from d42.declaration.errors import make_invalid_type_error
-from d42.declaration.types import DictSchema, ListSchema
+from d42.declaration.types import DictProps, DictSchema, ListSchema, optional
+from d42.utils import is_ellipsis
 
-__all__ = ("AsIsSchema", "Patch", "as_is", "is_all_keys", "is_as_is", "patch",)
+__all__ = (
+    "AsIsSchema",
+    "Patch",
+    "is_absent_marker",
+    "is_all_keys",
+    "is_as_is",
+    "is_required_marker",
+    "patch",
+)
 
 
 class AsIsSchema(Schema[Props]):
@@ -17,19 +26,24 @@ class AsIsSchema(Schema[Props]):
 
     def __call__(self, *keys: Any) -> Dict[Any, "AsIsSchema"]:
         if len(set(keys)) != len(keys):
-            raise ValueError("refine.as_is keys must be unique")
+            raise ValueError("patch.as_is keys must be unique")
         return {key: self for key in keys}
 
-    def all(self) -> Dict[Any, "AsIsSchema"]:
-        return {_ALL_KEYS: self}
+    def keys(self) -> Tuple[Any, ...]:
+        return (_ALL_KEYS,)
+
+    def __getitem__(self, key: Any) -> "AsIsSchema":
+        if key is _ALL_KEYS:
+            return self
+        raise KeyError(key)
 
     def __repr__(self) -> str:
-        return "refine.as_is"
+        return "patch.as_is"
 
 
 class _AllKeys:
     def __repr__(self) -> str:
-        return "refine.as_is.all()"
+        return "patch.as_is"
 
 
 _ALL_KEYS = _AllKeys()
@@ -38,12 +52,104 @@ _AS_IS = AsIsSchema()
 as_is = _AS_IS
 
 
+class _AbsentMarker:
+    """Marker that removes an optional dict key or the dict wildcard."""
+
+    def __accept__(self, visitor: Any, **kwargs: Any) -> Any:
+        visit = getattr(visitor, "visit", None)
+        if visit is None:
+            raise TypeError("patch.absent is only valid inside a patch")
+        return visit(self, **kwargs)
+
+    def __d42_represent__(self, representor: Any, **kwargs: Any) -> str:
+        return "patch.absent"
+
+    def __repr__(self) -> str:
+        return "patch.absent"
+
+
+class _RequiredMarker:
+    """Marker that makes an existing optional dict key required."""
+
+    def __accept__(self, visitor: Any, **kwargs: Any) -> Any:
+        visit = getattr(visitor, "visit", None)
+        if visit is None:
+            raise TypeError("patch.required is only valid inside a patch")
+        return visit(self, **kwargs)
+
+    def __d42_represent__(self, representor: Any, **kwargs: Any) -> str:
+        return "patch.required"
+
+    def __repr__(self) -> str:
+        return "patch.required"
+
+
+_ABSENT = _AbsentMarker()
+_REQUIRED = _RequiredMarker()
+
+
 def is_as_is(value: Any) -> bool:
     return isinstance(value, AsIsSchema)
 
 
 def is_all_keys(value: Any) -> bool:
     return value is _ALL_KEYS
+
+
+def is_absent_marker(value: Any) -> bool:
+    return value is _ABSENT
+
+
+def is_required_marker(value: Any) -> bool:
+    return value is _REQUIRED
+
+
+def _build_dict_patch(keys: Dict[Any, Any]) -> DictSchema:
+    real_keys: Dict[Any, Any] = {}
+
+    for key, value in keys.items():
+        if isinstance(value, Patch):
+            value = value.schema
+
+        if is_all_keys(key):
+            raise ValueError(
+                "patch.as_is is not supported inside patch.dict; "
+                "omit the key to keep it"
+            )
+
+        if is_ellipsis(key):
+            if is_ellipsis(value) or is_absent_marker(value):
+                real_keys[key] = (value, False)
+                continue
+            if is_as_is(value):
+                raise ValueError(
+                    "patch.as_is does nothing inside patch.dict; "
+                    "omit the key to keep it"
+                )
+            if is_required_marker(value):
+                raise ValueError("patch.required can not be used for the ... wildcard")
+            raise TypeError(f"Unsupported patch value for ...: {value!r}")
+
+        real_key = key.key if isinstance(key, optional) else key
+        if real_key in real_keys:
+            raise ValueError(f"duplicate key in patch.dict: {real_key!r}")
+
+        if is_as_is(value):
+            raise ValueError(
+                "patch.as_is does nothing inside patch.dict; "
+                "omit the key to keep it"
+            )
+
+        if not (
+            isinstance(value, Schema)
+            or is_absent_marker(value)
+            or is_required_marker(value)
+        ):
+            raise make_invalid_type_error(schema.dict, value, (Schema,))
+
+        real_keys[real_key] = (value, isinstance(key, optional))
+
+    return DictSchema(DictProps().update(keys=real_keys))
 
 
 class Patch:
@@ -70,11 +176,7 @@ class Patch:
         result: Any
 
         if isinstance(target, DictSchema) and len(args) == 1 and isinstance(args[0], dict):
-            keys = {
-                key: (value.schema if isinstance(value, Patch) else value)
-                for key, value in args[0].items()
-            }
-            result = target(keys)
+            result = _build_dict_patch(args[0])
         elif isinstance(target, ListSchema) and len(args) == 1:
             value = args[0]
             if isinstance(value, list):
@@ -138,6 +240,10 @@ class _PatchNamespace:
     list = Patch(schema.list)
     dict = Patch(schema.dict)
     any = Patch(schema.any)
+
+    as_is = _AS_IS
+    absent = _ABSENT
+    required = _REQUIRED
 
     @staticmethod
     def custom(schema_: GenericSchema) -> Patch:

@@ -16,6 +16,7 @@ from d42.declaration.types import (
     Schema,
     StrSchema,
     UUID4Schema,
+    optional,
 )
 from d42.utils import is_ellipsis
 from d42.validation import Formatter, validate
@@ -24,9 +25,16 @@ from th import PathHolder
 
 from ._combine import CombineSchema, _ensure_resolved, make_combine, resolve_combine
 from ._errors import RefinementError, make_refinement_error
-from ._patch import Patch, is_all_keys, is_as_is
+from ._patch import (
+    Patch,
+    is_absent_marker,
+    is_all_keys,
+    is_as_is,
+    is_required_marker,
+)
 from ._refiner import (
     _child,
+    _key_mode,
     _length_interval,
     _list_interval,
     _list_shape,
@@ -505,31 +513,121 @@ class Patcher:
         if patch.props.keys is Nil:
             return current
 
+        patch_keys = cast(Dict[Any, Any], patch.props.keys)
+
         if current.props.keys is Nil:
-            return patch
+            if not patch_keys:
+                return current
+
+            result: Dict[Any, Any] = {}
+            keep_wildcard = False
+
+            for key, (patch_value, patch_flag) in patch_keys.items():
+                if is_all_keys(key):
+                    raise make_refinement_error(
+                        path,
+                        "patch.as_is is not supported inside patch.dict",
+                    )
+
+                if is_ellipsis(key):
+                    if is_absent_marker(patch_value):
+                        continue
+                    if is_ellipsis(patch_value):
+                        keep_wildcard = True
+                        continue
+                    if is_as_is(patch_value):
+                        raise make_refinement_error(
+                            path,
+                            "patch.as_is is not supported inside patch.dict",
+                        )
+                    if is_required_marker(patch_value):
+                        raise make_refinement_error(
+                            path,
+                            "patch.required can not be used for the ... wildcard",
+                        )
+                    raise make_refinement_error(
+                        path,
+                        f"unsupported wildcard patch {patch_value!r}",
+                    )
+
+                if is_absent_marker(patch_value):
+                    result[key] = (AnySchema(), optional.absent)
+                elif is_required_marker(patch_value):
+                    result[key] = (AnySchema(), False)
+                else:
+                    result[key] = (patch_value, patch_flag)
+
+            if keep_wildcard:
+                result[...] = (..., False)
+
+            return current.__class__(current.props.update(keys=result))
 
         base_keys = cast(Dict[Any, Any], current.props.keys)
-        patch_keys = cast(Dict[Any, Any], patch.props.keys)
-        result: Dict[Any, Any] = {}
-
-        if any(is_all_keys(key) for key in patch_keys):
-            for key, (value, flag) in base_keys.items():
-                if key not in patch_keys:
-                    result[key] = (value, flag)
+        base_has_wildcard = ... in base_keys
+        result = dict(base_keys)
 
         for key, (patch_value, patch_flag) in patch_keys.items():
             if is_all_keys(key):
-                continue
+                raise make_refinement_error(
+                    path,
+                    "patch.as_is is not supported inside patch.dict",
+                )
+
+            if is_ellipsis(key):
+                if is_absent_marker(patch_value):
+                    result.pop(..., None)
+                    continue
+                if is_ellipsis(patch_value):
+                    result[...] = (patch_value, False)
+                    continue
+                if is_as_is(patch_value):
+                    raise make_refinement_error(
+                        path,
+                        "patch.as_is is not supported inside patch.dict",
+                    )
+                if is_required_marker(patch_value):
+                    raise make_refinement_error(
+                        path,
+                        "patch.required can not be used for the ... wildcard",
+                    )
+                raise make_refinement_error(
+                    path,
+                    f"unsupported wildcard patch {patch_value!r}",
+                )
 
             if key in base_keys:
                 base_value, base_flag = base_keys[key]
-                if is_ellipsis(key):
-                    result[key] = (patch_value, patch_flag)
+                base_mode = _key_mode(base_flag)
+
+                if is_absent_marker(patch_value):
+                    if base_mode == "required":
+                        raise make_refinement_error(
+                            _child(path, key),
+                            f"key {key!r} is required by the base schema",
+                        )
+                    result[key] = (base_value, optional.absent)
+                    continue
+
+                if is_required_marker(patch_value):
+                    if base_mode == "absent":
+                        raise make_refinement_error(
+                            _child(path, key),
+                            f"key {key!r} is forbidden by the base schema",
+                        )
+                    result[key] = (base_value, False)
                     continue
 
                 if is_as_is(patch_value):
-                    result[key] = (base_value, base_flag)
-                    continue
+                    raise make_refinement_error(
+                        _child(path, key),
+                        "patch.as_is is not supported inside patch.dict",
+                    )
+
+                if base_mode == "absent":
+                    raise make_refinement_error(
+                        _child(path, key),
+                        f"key {key!r} is forbidden by the base schema",
+                    )
 
                 try:
                     completed = self._complete(base_value, patch_value, _child(path, key))
@@ -538,13 +636,31 @@ class Patcher:
                 result[key] = (completed, patch_flag)
                 continue
 
+            if is_absent_marker(patch_value):
+                if not base_has_wildcard:
+                    raise make_refinement_error(
+                        _child(path, key),
+                        f"key {key!r} is unknown for the base schema",
+                    )
+                result[key] = (AnySchema(), optional.absent)
+                continue
+
+            if is_required_marker(patch_value):
+                if not base_has_wildcard:
+                    raise make_refinement_error(
+                        _child(path, key),
+                        f"key {key!r} is unknown for the base schema",
+                    )
+                result[key] = (AnySchema(), False)
+                continue
+
             if is_as_is(patch_value):
                 raise make_refinement_error(
                     _child(path, key),
                     f"key {key!r} is unknown for the base schema",
                 )
 
-            if (... not in base_keys) and not any(is_all_keys(k) for k in patch_keys):
+            if not base_has_wildcard:
                 raise make_refinement_error(
                     _child(path, key),
                     f"key {key!r} is unknown for the base schema",

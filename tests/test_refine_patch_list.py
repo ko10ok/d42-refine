@@ -19,12 +19,12 @@ from d42_refine import RefinementError, patch, refine
     ),
     (
         schema.list([schema.int, schema.str]),
-        patch.list([refine.as_is, schema.str.len(2)]),
+        patch.list([patch.as_is, schema.str.len(2)]),
         schema.list([schema.int, schema.str.len(2)]),
     ),
     (
         schema.list([schema.int.min(1), schema.str]),
-        patch.list([patch.int.min(2), refine.as_is]),
+        patch.list([patch.int.min(2), patch.as_is]),
         schema.list([schema.int.min(2), schema.str]),
     ),
     (
@@ -34,32 +34,32 @@ from d42_refine import RefinementError, patch, refine
     ),
     (
         schema.list([schema.int, schema.str, ...]),
-        patch.list([refine.as_is, refine.as_is, ...]),
+        patch.list([patch.as_is, patch.as_is, ...]),
         schema.list([schema.int, schema.str, ...]),
     ),
     (
         schema.list([schema.int, schema.str, ...]),
-        patch.list([refine.as_is, refine.as_is]),
+        patch.list([patch.as_is, patch.as_is]),
         schema.list([schema.int, schema.str]),
     ),
     (
         schema.list([..., schema.int, schema.str]),
-        patch.list([..., refine.as_is, refine.as_is]),
+        patch.list([..., patch.as_is, patch.as_is]),
         schema.list([..., schema.int, schema.str]),
     ),
     (
         schema.list([..., schema.int, schema.str]),
-        patch.list([refine.as_is, refine.as_is]),
+        patch.list([patch.as_is, patch.as_is]),
         schema.list([schema.int, schema.str]),
     ),
     (
         schema.list([..., schema.int, schema.str, ...]),
-        patch.list([..., refine.as_is, refine.as_is, ...]),
+        patch.list([..., patch.as_is, patch.as_is, ...]),
         schema.list([..., schema.int, schema.str, ...]),
     ),
     (
         schema.list([..., schema.int, schema.str, ...]),
-        patch.list([refine.as_is, refine.as_is]),
+        patch.list([patch.as_is, patch.as_is]),
         schema.list([schema.int, schema.str]),
     ),
     (
@@ -93,35 +93,35 @@ def test_list_patch_narrows(current, patch_schema, expected):
 
 
 @pytest.mark.parametrize(("current", "patch_schema"), [
-    (schema.list([schema.int, schema.str]), patch.list([refine.as_is])),
+    (schema.list([schema.int, schema.str]), patch.list([patch.as_is])),
     (schema.list([schema.int, schema.str]), patch.list([
-        refine.as_is,
-        refine.as_is,
-        refine.as_is,
+        patch.as_is,
+        patch.as_is,
+        patch.as_is,
     ])),
     (schema.list([schema.int, schema.str]), patch.list([
-        refine.as_is,
-        refine.as_is,
+        patch.as_is,
+        patch.as_is,
         ...,
     ])),
     (schema.list([schema.int, schema.str, ...]), patch.list([
         ...,
-        refine.as_is,
-        refine.as_is,
+        patch.as_is,
+        patch.as_is,
     ])),
     (schema.list([schema.int, schema.str, ...]), patch.list([
         ...,
-        refine.as_is,
-        refine.as_is,
+        patch.as_is,
+        patch.as_is,
     ])),
     (schema.list([..., schema.int, schema.str]), patch.list([
-        refine.as_is,
-        refine.as_is,
+        patch.as_is,
+        patch.as_is,
         ...,
     ])),
     (schema.list([..., schema.int, schema.str, ...]), patch.list([
-        refine.as_is,
-        refine.as_is,
+        patch.as_is,
+        patch.as_is,
         ...,
     ])),
     (schema.list(schema.int), patch.list(patch.str)),
@@ -191,7 +191,7 @@ def test_list_patch_nested_error_has_index_path():
     current = schema.list([schema.int, schema.str.len(2)])
 
     with raises(RefinementError) as exception:
-        refine(current, patch.list([refine.as_is, patch.str.len(1)]))
+        refine(current, patch.list([patch.as_is, patch.str.len(1)]))
 
     assert "[1]" in str(exception.value) or "1" in str(exception.value)
 
@@ -206,7 +206,7 @@ def test_list_patch_unique_is_inherited():
 def test_list_patch_partial_length_inherits_max():
     current = schema.list(schema.int).len(1, 5)
 
-    res = refine(current, patch.list.len(2, refine.as_is))
+    res = refine(current, patch.list.len(2, patch.as_is))
 
     assert res == schema.list(schema.int).len(2, 5)
 
@@ -214,7 +214,7 @@ def test_list_patch_partial_length_inherits_max():
 def test_list_patch_partial_length_inherits_min():
     current = schema.list(schema.int).len(1, 5)
 
-    res = refine(current, patch.list.len(refine.as_is, 4))
+    res = refine(current, patch.list.len(patch.as_is, 4))
 
     assert res == schema.list(schema.int).len(1, 4)
 
@@ -222,7 +222,7 @@ def test_list_patch_partial_length_inherits_min():
 def test_list_patch_partial_length_all_as_is_is_a_noop():
     current = schema.list(schema.int).len(1, 5)
 
-    res = refine(current, patch.list.len(refine.as_is, refine.as_is))
+    res = refine(current, patch.list.len(patch.as_is, patch.as_is))
 
     assert res == current
 

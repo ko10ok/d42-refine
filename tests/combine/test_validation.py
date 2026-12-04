@@ -84,6 +84,28 @@ def test_combine_flattens_nested_and_reports_each_condition():
     assert "Schema 3:" in text
 
 
+def test_schema_condition_must_narrow_on_its_own():
+    base = schema.str.len(5, 10)
+
+    with raises(RefinementError):
+        refine(base, refine.combine(
+            schema.str.len(6),
+            schema.str.contains("a"),
+        ))
+
+
+def test_patch_condition_inherits_the_base():
+    base = schema.str.len(5, 10)
+
+    result = refine(base, refine.combine(
+        schema.str.len(6),
+        patch.str.contains("a"),
+    ))
+
+    assert not validate(result, "abcdef").has_errors()
+    assert validate(result, "abcde").has_errors()
+
+
 def test_condition_error_has_index_and_nested_path():
     base = schema.dict({"x": schema.int.min(1).max(10)})
     combination = refine.combine(

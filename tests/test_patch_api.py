@@ -45,14 +45,13 @@ def test_patch_list_supports_length_without_elements():
     ) == schema.list([schema.int, schema.str])
 
 
-def test_patch_dict_supports_explicit_key_reuse():
+def test_patch_dict_inherits_omitted_keys():
     current = schema.dict({
         "id": schema.int.min(1).max(10),
         "name": schema.str,
     })
     patch_schema = patch.dict({
         "id": patch.int.max(5),
-        "name": refine.as_is,
     })
 
     assert refine(current, patch_schema) == schema.dict({
@@ -61,46 +60,51 @@ def test_patch_dict_supports_explicit_key_reuse():
     })
 
 
-def test_patch_dict_supports_as_is_expansion_for_several_keys():
+def test_schema_dict_as_is_expansion_for_several_keys():
     current = schema.dict({
         "id": schema.int.min(1).max(10),
         "name": schema.str,
         "email": schema.str,
     })
-    patch_schema = patch.dict({
-        **refine.as_is("name", "email"),
-        "id": patch.int.max(5),
+    narrow = schema.dict({
+        **patch.as_is("name", "email"),
+        "id": schema.int.min(1).max(5),
     })
 
-    assert refine(current, patch_schema) == schema.dict({
+    assert refine(current, narrow) == schema.dict({
         "id": schema.int.min(1).max(5),
         "name": schema.str,
         "email": schema.str,
     })
 
 
-def test_patch_dict_supports_as_is_all():
+def test_schema_dict_keep_all_as_is():
     current = schema.dict({
         "id": schema.int.min(1).max(10),
         "name": schema.str,
     })
-    patch_schema = patch.dict({
-        **refine.as_is.all(),
-        "id": patch.int.max(5),
+    narrow = schema.dict({
+        **patch.as_is,
+        "id": schema.int.min(1).max(5),
     })
 
-    assert refine(current, patch_schema) == schema.dict({
+    assert refine(current, narrow) == schema.dict({
         "id": schema.int.min(1).max(5),
         "name": schema.str,
     })
+
+
+def test_patch_dict_rejects_as_is():
+    with raises(ValueError, match="does nothing"):
+        patch.dict({"id": patch.as_is})
 
 
 def test_patch_list_supports_positional_as_is():
     current = schema.list([schema.int, schema.str, schema.int])
     patch_schema = patch.list([
-        refine.as_is,
+        patch.as_is,
         schema.str.len(1, 5),
-        refine.as_is,
+        patch.as_is,
     ])
 
     assert refine(current, patch_schema) == schema.list([
@@ -110,30 +114,14 @@ def test_patch_list_supports_positional_as_is():
     ])
 
 
-def test_as_is_unknown_dict_key_error():
-    current = schema.dict({"id": schema.int})
-
-    with raises(RefinementError):
-        refine(current, patch.dict({**refine.as_is("missing")}))
-
-
 def test_as_is_duplicate_key_error():
     with raises((RefinementError, ValueError)):
-        refine.as_is("id", "id")
-
-
-def test_as_is_all_with_explicit_as_is_key_is_allowed():
-    current = schema.dict({"id": schema.int})
-
-    assert refine(current, patch.dict({
-        **refine.as_is.all(),
-        "id": refine.as_is,
-    })) == current
+        patch.as_is("id", "id")
 
 
 def test_as_is_outside_supported_position_error():
     with raises((TypeError, RefinementError)):
-        refine(schema.int, refine.as_is)
+        refine(schema.int, patch.as_is)
 
 
 def test_patch_value_and_bounds_contradiction_is_declaration_error():

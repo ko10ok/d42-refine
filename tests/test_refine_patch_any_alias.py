@@ -91,7 +91,6 @@ def test_alias_patch_inside_dict_preserves_alias_name():
     })
     patch_schema = patch.dict({
         "id": patch.int.max(5),
-        "name": refine.as_is,
     })
 
     assert refine(current, patch_schema) == schema.dict({

@@ -96,7 +96,7 @@ def test_str_patch_cross_property_contradiction_error(current, patch_schema):
 def test_str_patch_partial_length_inherits_max():
     UserAgentSchema = schema.str.len(1, 500)
 
-    res = refine(UserAgentSchema, patch.str.len(4, refine.as_is))
+    res = refine(UserAgentSchema, patch.str.len(4, patch.as_is))
 
     assert res == schema.str.len(4, 500)
 
@@ -104,7 +104,7 @@ def test_str_patch_partial_length_inherits_max():
 def test_str_patch_partial_length_inherits_min():
     current = schema.str.len(1, 500)
 
-    res = refine(current, patch.str.len(refine.as_is, 100))
+    res = refine(current, patch.str.len(patch.as_is, 100))
 
     assert res == schema.str.len(1, 100)
 
@@ -112,7 +112,7 @@ def test_str_patch_partial_length_inherits_min():
 def test_str_patch_partial_length_all_as_is_is_a_noop():
     current = schema.str.len(1, 500)
 
-    res = refine(current, patch.str.len(refine.as_is, refine.as_is))
+    res = refine(current, patch.str.len(patch.as_is, patch.as_is))
 
     assert res == current
 
@@ -121,21 +121,21 @@ def test_str_patch_partial_length_still_rejects_widening():
     current = schema.str.len(4, 500)
 
     with raises(RefinementError):
-        refine(current, patch.str.len(1, refine.as_is))
+        refine(current, patch.str.len(1, patch.as_is))
 
 
 def test_str_patch_as_is_min_still_rejects_widening_max():
     current = schema.str.len(1, 500)
 
     with raises(RefinementError):
-        refine(current, patch.str.len(refine.as_is, 600))
+        refine(current, patch.str.len(patch.as_is, 600))
 
 
 def test_str_patch_as_is_max_still_rejects_widening_min():
     current = schema.str.len(1, 500)
 
     with raises(RefinementError):
-        refine(current, patch.str.len(0, refine.as_is))
+        refine(current, patch.str.len(0, patch.as_is))
 
 
 def test_str_patch_value_is_checked_against_inherited_properties():
@@ -218,7 +218,7 @@ def test_bytes_patch_widens_error(current, patch_schema):
 def test_bytes_patch_partial_length_inherits_max():
     current = schema.bytes.len(1, 5)
 
-    res = refine(current, patch.bytes.len(2, refine.as_is))
+    res = refine(current, patch.bytes.len(2, patch.as_is))
 
     assert res == schema.bytes.len(2, 5)
 
@@ -226,7 +226,7 @@ def test_bytes_patch_partial_length_inherits_max():
 def test_bytes_patch_partial_length_inherits_min():
     current = schema.bytes.len(1, 5)
 
-    res = refine(current, patch.bytes.len(refine.as_is, 4))
+    res = refine(current, patch.bytes.len(patch.as_is, 4))
 
     assert res == schema.bytes.len(1, 4)
 
@@ -234,7 +234,7 @@ def test_bytes_patch_partial_length_inherits_min():
 def test_bytes_patch_partial_length_all_as_is_is_a_noop():
     current = schema.bytes.len(1, 5)
 
-    res = refine(current, patch.bytes.len(refine.as_is, refine.as_is))
+    res = refine(current, patch.bytes.len(patch.as_is, patch.as_is))
 
     assert res == current
 

@@ -4,46 +4,30 @@ from pytest import raises
 from d42_refine import RefinementError, patch, refine
 
 
-def test_dict_patch_reuses_keys_via_as_is():
+def test_dict_patch_inherits_omitted_keys():
     current = schema.dict({
         "id": schema.int.min(1).max(10),
         "name": schema.str,
     })
-    patch_schema = patch.dict({
-        "id": patch.int.max(5),
-        "name": refine.as_is,
-    })
 
-    assert refine(current, patch_schema) == schema.dict({
+    assert refine(current, patch.dict({"id": patch.int.max(5)})) == schema.dict({
         "id": schema.int.min(1).max(5),
         "name": schema.str,
     })
 
 
-def test_dict_patch_reuses_all_keys_via_as_is_all():
+def test_dict_patch_empty_is_a_noop():
     current = schema.dict({
-        "id": schema.int.min(1).max(10),
-        "name": schema.str,
-    })
-    patch_schema = patch.dict({
-        **refine.as_is.all(),
-        "id": patch.int.max(5),
-    })
-
-    assert refine(current, patch_schema) == schema.dict({
-        "id": schema.int.min(1).max(5),
+        "id": schema.int,
         "name": schema.str,
     })
 
+    assert refine(current, patch.dict({})) == current
 
-def test_dict_patch_requires_explicit_all_keys():
-    current = schema.dict({
-        "id": schema.int.min(1).max(10),
-        "name": schema.str,
-    })
 
-    with raises(RefinementError):
-        refine(current, patch.dict({"id": patch.int.max(5)}))
+def test_dict_patch_rejects_as_is_for_old_keys():
+    with raises(ValueError, match="does nothing"):
+        patch.dict({"id": patch.as_is})
 
 
 def test_dict_patch_allows_new_key_only_with_base_wildcard():
@@ -53,82 +37,73 @@ def test_dict_patch_allows_new_key_only_with_base_wildcard():
     })
     without_wildcard = schema.dict({"id": schema.int})
 
-    res = refine(with_wildcard, patch.dict({
-        **refine.as_is.all(),
-        "age": patch.int.min(0),
-    }))
-    assert res == schema.dict({
+    result = refine(with_wildcard, patch.dict({"age": patch.int.min(0)}))
+    assert result == schema.dict({
         "id": schema.int,
         "age": schema.int.min(0),
         ...: ...,
     })
 
     with raises(RefinementError):
-        refine(without_wildcard, patch.dict({
-            **refine.as_is.all(),
-            "age": patch.int.min(0),
-        }))
+        refine(without_wildcard, patch.dict({"age": patch.int.min(0)}))
 
 
-def test_dict_patch_can_narrow_wildcard_to_fixed_keys():
+def test_dict_patch_can_remove_wildcard():
     current = schema.dict({
         "id": schema.int,
         ...: ...,
     })
 
-    assert refine(current, patch.dict({
-        "id": refine.as_is,
-    })) == schema.dict({"id": schema.int})
+    assert refine(current, patch.dict({...: patch.absent})) == schema.dict({
+        "id": schema.int,
+    })
 
 
-def test_dict_patch_can_keep_wildcard():
+def test_dict_patch_keeps_wildcard_by_default():
     current = schema.dict({
         "id": schema.int,
         ...: ...,
     })
 
-    assert refine(current, patch.dict({
-        **refine.as_is.all(),
-    })) == current
+    assert refine(current, patch.dict({"id": patch.int.min(1)})) == schema.dict({
+        "id": schema.int.min(1),
+        ...: ...,
+    })
 
 
 def test_dict_patch_cannot_add_wildcard_to_strict_base():
     current = schema.dict({"id": schema.int})
 
     with raises(RefinementError):
-        refine(current, patch.dict({
-            **refine.as_is.all(),
-            ...: ...,
-        }))
+        refine(current, patch.dict({...: ...}))
 
 
-def test_dict_patch_optional_key_is_absent_when_omitted():
+def test_dict_patch_optional_key_is_inherited_by_default():
     current = schema.dict({
         "id": schema.int,
         optional("name"): schema.str,
     })
 
-    res = refine(current, patch.dict({"id": refine.as_is}))
+    result = refine(current, patch.dict({"id": patch.int.min(1)}))
 
-    assert not validate(res, {"id": 1}).has_errors()
-    assert validate(res, {"id": 1, "name": "x"}).has_errors()
+    assert result == schema.dict({
+        "id": schema.int.min(1),
+        optional("name"): schema.str,
+    })
+    assert not validate(result, {"id": 1}).has_errors()
+    assert not validate(result, {"id": 1, "name": "x"}).has_errors()
 
 
-def test_dict_patch_optional_key_is_kept_by_as_is():
+def test_dict_patch_optional_key_can_be_removed():
     current = schema.dict({
         "id": schema.int,
         optional("name"): schema.str,
     })
 
-    res = refine(current, patch.dict({
-        "id": refine.as_is,
-        "name": refine.as_is,
-    }))
+    result = refine(current, patch.dict({"name": patch.absent}))
 
-    assert res == schema.dict({
-        "id": schema.int,
-        optional("name"): schema.str,
-    })
+    assert not validate(result, {"id": 1}).has_errors()
+    assert validate(result, {"id": 1, "name": "x"}).has_errors()
 
 
 def test_dict_patch_optional_key_can_become_required():
@@ -137,15 +112,23 @@ def test_dict_patch_optional_key_can_become_required():
         optional("name"): schema.str,
     })
 
-    res = refine(current, patch.dict({
-        "id": refine.as_is,
-        "name": patch.str.len(1, 10),
-    }))
+    result = refine(current, patch.dict({"name": patch.required}))
 
-    assert res == schema.dict({
+    assert result == schema.dict({
         "id": schema.int,
-        "name": schema.str.len(1, 10),
+        "name": schema.str,
     })
+    assert validate(result, {"id": 1}).has_errors()
+
+
+def test_dict_patch_required_key_cannot_be_absent():
+    current = schema.dict({
+        "id": schema.int,
+        "name": schema.str,
+    })
+
+    with raises(RefinementError):
+        refine(current, patch.dict({"name": patch.absent}))
 
 
 def test_dict_patch_required_key_cannot_become_optional():
@@ -155,37 +138,60 @@ def test_dict_patch_required_key_cannot_become_optional():
     })
 
     with raises(RefinementError):
-        refine(current, patch.dict({
-            "id": refine.as_is,
-            optional("name"): patch.str,
-        }))
+        refine(current, patch.dict({optional("name"): patch.str}))
 
 
-def test_dict_patch_required_key_cannot_be_omitted():
+def test_dict_patch_required_key_can_stay_required():
     current = schema.dict({
         "id": schema.int,
         "name": schema.str,
     })
 
+    assert refine(current, patch.dict({"name": patch.required})) == current
+
+
+def test_dict_patch_absent_key_cannot_become_required():
+    current = refine(
+        schema.dict({
+            "id": schema.int,
+            optional("name"): schema.str,
+        }),
+        patch.dict({"name": patch.absent}),
+    )
+
     with raises(RefinementError):
-        refine(current, patch.dict({"id": refine.as_is}))
+        refine(current, patch.dict({"name": patch.required}))
 
 
-def test_dict_patch_as_is_preserves_optional_mode():
-    current = schema.dict({
-        "id": schema.int,
-        optional("name"): schema.str,
+def test_dict_patch_absent_unknown_key_with_wildcard_is_forbidden():
+    current = schema.dict({...: ...})
+
+    result = refine(current, patch.dict({"id": patch.absent}))
+
+    assert validate(result, {"id": 1}).has_errors()
+    assert not validate(result, {"other": 1}).has_errors()
+
+
+def test_dict_patch_required_unknown_key_with_wildcard_uses_any():
+    current = schema.dict({...: ...})
+
+    result = refine(current, patch.dict({"age": patch.required}))
+
+    assert result == schema.dict({
+        ...: ...,
+        "age": schema.any,
     })
+    assert validate(result, {}).has_errors()
+    assert not validate(result, {"age": object()}).has_errors()
 
-    res = refine(current, patch.dict({
-        **refine.as_is("name"),
-        "id": patch.int.min(1),
-    }))
 
-    assert res == schema.dict({
-        "id": schema.int.min(1),
-        optional("name"): schema.str,
-    })
+def test_dict_patch_can_add_key_and_remove_wildcard_together():
+    current = schema.dict({...: ...})
+
+    assert refine(current, patch.dict({
+        "age": patch.required,
+        ...: patch.absent,
+    })) == schema.dict({"age": schema.any})
 
 
 def test_dict_patch_nested_value_error_has_key_path():
@@ -195,10 +201,7 @@ def test_dict_patch_nested_value_error_has_key_path():
     })
 
     with raises(RefinementError) as exception:
-        refine(current, patch.dict({
-            "id": patch.int.min(0),
-            "name": refine.as_is,
-        }))
+        refine(current, patch.dict({"id": patch.int.min(0)}))
 
     assert "id" in str(exception.value)
 
@@ -212,7 +215,6 @@ def test_dict_patch_nested_dict_and_list_error_path():
     })
     patch_schema = patch.dict({
         "user": patch.dict({
-            "id": refine.as_is,
             "tags": patch.list([patch.str.len(1)]),
         }),
     })
@@ -231,12 +233,8 @@ def test_dict_patch_supports_non_string_keys():
         1: schema.int.min(1).max(10),
         (1, 2): schema.str,
     })
-    patch_schema = patch.dict({
-        1: patch.int.max(5),
-        (1, 2): refine.as_is,
-    })
 
-    assert refine(current, patch_schema) == schema.dict({
+    assert refine(current, patch.dict({1: patch.int.max(5)})) == schema.dict({
         1: schema.int.min(1).max(5),
         (1, 2): schema.str,
     })
