@@ -1,8 +1,10 @@
 # d42-refine
 
-Schema intersection for [d42](https://github.com/d42-schemas/d42).
-`refine(base, narrow)` accepts only values accepted by both schemas.
-Data is delegated to `d42.substitution.substitute`.
+Schema refinement and partial patching for
+[d42](https://github.com/d42-schemas/d42).
+`refine(base, narrow)` accepts only values accepted by both schemas, and
+`refine(current, patch)` applies a partial patch without allowing the schema to
+widen. Data is delegated to `d42.substitution.substitute`.
 
 ## Install
 
@@ -36,6 +38,84 @@ refined = refine(base, narrow)
 
 The result is a normal d42 schema: `validate`, `fake`, `represent`, etc. work.
 
+## Partial patches
+
+Use `patch.*` when only a part of an existing schema changes. A patch is a
+partial schema: omitted scalar and list properties are inherited from the
+current schema, and `refine` completes the patch before checking that the result
+is still narrower.
+
+```python
+from d42_refine import patch, refine
+
+current = schema.dict({
+    "id": schema.int.min(1).max(100),
+    "name": schema.str,
+})
+partial = patch.dict({
+    "id": patch.int.max(10),
+    "name": refine.as_is,
+})
+
+refine(current, partial)
+# schema.dict({
+#     "id": schema.int.min(1).max(10),
+#     "name": schema.str,
+# })
+```
+
+### `refine.as_is`
+
+`refine.as_is` says "reuse the current schema unchanged".
+
+```python
+# keep one dict key
+patch.dict({"id": patch.int.max(10), "name": refine.as_is})
+
+# keep several keys
+patch.dict({**refine.as_is("name", "email"), "id": patch.int.max(10)})
+
+# keep every key not mentioned explicitly
+patch.dict({**refine.as_is.all(), "id": patch.int.max(10)})
+
+# keep list positions
+refine(schema.list([schema.int, schema.str]), patch.list([
+    refine.as_is,
+    patch.str.len(1, 5),
+]))
+
+# override only one length bound
+refine(schema.str.len(1, 500), patch.str.len(4, refine.as_is))
+# schema.str.len(4, 500)
+
+refine(schema.str.len(1, 500), patch.str.len(refine.as_is, 100))
+# schema.str.len(1, 100)
+```
+
+### Patch rules
+
+- A patch can only narrow the current schema; widening raises
+  `RefinementError`.
+- Scalar and list properties are inherited when omitted.
+- Dict keys are not inherited implicitly. Keys that should stay must be listed
+  explicitly with `refine.as_is` (or keep everything with
+  `refine.as_is.all()`).
+- List positions are patched positionally. Use `refine.as_is` at a position to
+  keep it.
+- `...` may appear only in the same position where the current list has `...`.
+- New dict keys are allowed only when the current dict has the `...` wildcard.
+- A required key may not be omitted or turned optional.
+- `value` and properties may coexist; contradictions and empty ranges are
+  rejected when the patch is applied.
+
+The completion step is also available directly:
+
+```python
+from d42_refine import complete
+
+completed = complete(current, partial)  # a normal schema, not a patch
+```
+
 ## Data substitution
 
 ```python
@@ -55,11 +135,16 @@ schema.int % 42                                 # schema.int(42) — d42 substit
 schema.int.min(1) % schema.int.min(10).max(20)
 # SubstitutionError: IntSchema given where int is expected
 
-from d42_refine import disable_schema_substitution, enable_schema_substitution
+from d42_refine import (
+    disable_schema_substitution,
+    enable_schema_substitution,
+    patch,
+)
 
 enable_schema_substitution()
 
 schema.int.min(1) % schema.int.min(10).max(20)  # schema.int.min(10).max(20)
+schema.int % patch.int.min(1)                   # same as refine(schema.int, patch.int.min(1))
 schema.int % 42                                 # schema.int(42) — unchanged
 
 disable_schema_substitution()
@@ -95,7 +180,9 @@ is_refinement(schema.int.min(1), schema.int)         # False
 - `dict`: keys are refined recursively; required / optional / absent and
   `...` are preserved only if allowed by the base.
 - `any`: every branch is refined; incompatible branch = error.
-- Aliases are preserved; `datetime` refines `date`; `bool` refines `int`.
+- Aliases are preserved.
+- No implicit cross-type coercion: `bool` is not `int`, `int` is not `float`,
+  `date` is not `datetime`, and `str` is not `bytes`.
 - Equality is allowed. Otherwise `RefinementError` contains the path:
   ```python
   refine(schema.str.regex(r"^[a-z]+$"), schema.str.regex(r"^[0-9]+$"))
@@ -133,6 +220,32 @@ is_refinement(schema.int.min(1), schema.int)         # False
    ```
 3. Works inside `dict`, `list`, and `any`. Without the hook, equal schemas are
    a no-op and different classes raise `RefinementError`.
+
+### Custom patches
+
+Custom schemas can support `patch.custom(patch_schema)` with two optional hooks:
+
+```python
+class BoxSchema(Schema[BoxProps]):
+    def __d42_patch_props__(self, patch_props):
+        # Merge patch props with the current props. Raise RefinementError
+        # when the patch would widen the schema.
+        return self.props.update(...)
+
+    def __d42_validate_props__(self, props):
+        # Check the merged props for contradictions such as empty ranges.
+        if ...:
+            raise RefinementError("...")
+```
+
+`__d42_patch_props__` returns the merged props. `__d42_validate_props__` runs
+after merging and must reject internally inconsistent props. Both hooks may
+raise `RefinementError`; its message is annotated with the schema path. Without
+`__d42_patch_props__`, a custom schema accepts only an identical patch.
+
+```python
+refine(current_box, patch.custom(BoxSchema(BoxProps({"min": 5}))))
+```
 
 ## Limitations
 

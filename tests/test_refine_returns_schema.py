@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date
 from uuid import UUID
 
 import pytest
@@ -14,14 +14,12 @@ UUID_VALUE = UUID("00000000-0000-4000-8000-000000000001")
     (schema.none, schema.none),
     (schema.bool, schema.bool(True)),
     (schema.int.min(1), schema.int.min(3)),
-    (schema.int.min(0).max(1), schema.bool),
     (schema.float.min(1.0), schema.float.min(2.0)),
     (schema.str.len(1, 10), schema.str.len(3, 5)),
     (schema.str.contains("cat"), schema.str.contains("cat and dog")),
     (schema.bytes.len(1, 10), schema.bytes.len(3, 5)),
     (schema.str, schema.str("abc")),
     (schema.date, schema.date(date(2024, 1, 1))),
-    (schema.date, schema.datetime(datetime(2024, 1, 1))),
     (schema.uuid4, schema.uuid4(UUID_VALUE)),
     (schema.list(schema.int), schema.list(schema.int.min(1))),
     (
