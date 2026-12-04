@@ -168,7 +168,7 @@ class Patcher:
         if isinstance(current, DateSchema):
             return self._complete_value_only(current, patch, path, DateSchema)
         if isinstance(current, DateTimeSchema):
-            return self._complete_value_only(current, patch, path, DateTimeSchema)
+            return self._complete_ordered(current, patch, path, DateTimeSchema)
         if isinstance(current, UUID4Schema):
             return self._complete_value_only(current, patch, path, UUID4Schema)
         if isinstance(current, ListSchema):
@@ -225,9 +225,12 @@ class Patcher:
         base_props = current.props
         patch_props = patch.props
 
-        value = patch_props.value if patch_props.value is not Nil else base_props.value
-        min_ = patch_props.min if patch_props.min is not Nil else base_props.min
-        max_ = patch_props.max if patch_props.max is not Nil else base_props.max
+        patch_value = patch_props.get("value")
+        patch_min = patch_props.get("min")
+        patch_max = patch_props.get("max")
+        value = patch_value if patch_value is not Nil else base_props.get("value")
+        min_ = patch_min if patch_min is not Nil else base_props.get("min")
+        max_ = patch_max if patch_max is not Nil else base_props.get("max")
 
         if (min_ is not Nil) and (max_ is not Nil) and (min_ > max_):
             raise make_refinement_error(path, "patched value range is empty")
