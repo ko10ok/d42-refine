@@ -29,6 +29,7 @@ from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
 
+from ._combine import CombineSchema, refine_combine_base, resolve_combine
 from ._errors import RefinementError, make_refinement_error
 from ._patch import Patch
 
@@ -136,6 +137,12 @@ class Refiner:
     def _refine(self, base: GenericSchema, narrow: Any, path: PathHolder) -> GenericSchema:
         if not isinstance(base, Schema):
             raise TypeError(f"{base!r} is not a schema")
+
+        if isinstance(base, CombineSchema):
+            return refine_combine_base(self, base, narrow, path)
+
+        if isinstance(narrow, CombineSchema):
+            return resolve_combine(self, base, narrow, path)
 
         if not isinstance(narrow, Schema):
             return cast(GenericSchema, substitute(base, narrow))
@@ -890,7 +897,7 @@ def refine(schema: GenericSchema, narrow: Any) -> GenericSchema:
     if not isinstance(schema, Schema):
         raise TypeError(f"{schema!r} is not a schema")
 
-    if isinstance(narrow, Patch):
+    if isinstance(narrow, Patch) and not isinstance(schema, CombineSchema):
         from ._patcher import complete
 
         narrow = complete(schema, narrow)

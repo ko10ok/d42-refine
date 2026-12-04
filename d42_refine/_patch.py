@@ -3,6 +3,7 @@ from typing import Any, Dict, cast
 
 from d42 import schema
 from d42.declaration import GenericSchema, Props, Schema
+from d42.declaration.errors import make_invalid_type_error
 from d42.declaration.types import DictSchema, ListSchema
 
 __all__ = ("AsIsSchema", "Patch", "as_is", "is_all_keys", "is_as_is", "patch",)
@@ -107,12 +108,18 @@ class Patch:
     def min_len(self, value: int) -> "Patch":
         if not hasattr(self.schema.props, "min_len"):
             raise AttributeError(f"{self.schema!r} has no min_len")
+        self._check_length(value)
         return Patch(self.schema.__class__(self.schema.props.update(min_len=value)))
 
     def max_len(self, value: int) -> "Patch":
         if not hasattr(self.schema.props, "max_len"):
             raise AttributeError(f"{self.schema!r} has no max_len")
+        self._check_length(value)
         return Patch(self.schema.__class__(self.schema.props.update(max_len=value)))
+
+    def _check_length(self, value: Any) -> None:
+        if not isinstance(value, int):
+            raise make_invalid_type_error(self.schema, value, (int,))
 
     def __repr__(self) -> str:
         return f"patch({self.schema!r})"

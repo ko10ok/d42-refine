@@ -9,10 +9,12 @@ a schema that accepts only values accepted by both `base` and `narrow`.
 ```python
 from d42 import schema
 from d42_refine import (
+    CombineSchema,
     Patch,
     RefinementError,
     Refiner,
     as_is,
+    combine,
     complete,
     disable_schema_substitution,
     enable_schema_substitution,
@@ -29,6 +31,9 @@ from d42_refine import (
   schema, then intersect.
 - `refine(schema, value) -> Schema` — same as
   `d42.substitution.substitute(schema, value)`.
+- `refine.combine(c1, c2, ...)` / `combine(...)` — combine schemas or patches
+  into a `CombineSchema` whose value must satisfy every condition. One
+  condition collapses to itself; nested combinations are flattened.
 - `patch.int`, `patch.float`, `patch.str`, `patch.bytes`, `patch.bool`,
   `patch.none`, `patch.date`, `patch.datetime`, `patch.uuid4`, `patch.list`,
   `patch.dict`, `patch.any` — partial schemas. `patch.custom(schema_instance)`
@@ -81,6 +86,11 @@ refine(schema.int, 5)  # schema.int(5)
   when allowed by the base.
 - `any`: each branch is refined; an incompatible branch is an error. One branch
   collapses to that branch.
+- `combine`: every condition is resolved independently against the base
+  (patches via `complete` + strict refine). Validation checks all conditions and
+  aggregates errors with `Schema N:` numbering; `$[i]` marks the failing
+  condition during resolution. Substitution and patches apply to every
+  member. `fake` is not supported.
 - Aliases are preserved.
 - No implicit cross-type coercion: `bool` is not `int`, `int` is not `float`,
   `date` is not `datetime`, `str` is not `bytes`.

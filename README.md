@@ -162,6 +162,38 @@ refine(schema.str, schema.any(schema.str("3")))
 
 An incompatible branch raises `RefinementError`.
 
+## Combining conditions
+
+`refine.combine(...)` applies several narrowing conditions to the same base
+without collapsing them into a single schema. A value must satisfy every
+condition.
+
+```python
+from d42_refine import patch, refine
+
+base = refine(schema.str, refine.combine(
+    schema.str.len(10),
+    schema.str.contains("a"),
+    schema.str.contains("b"),
+))
+# refine.combine(schema.str.len(10), schema.str.contains('a'), schema.str.contains('b'))
+
+refine(schema.int, refine.combine(
+    patch.int.min(1),
+    patch.int.max(10),
+))
+```
+
+- Conditions may be schemas or patches; `refine.as_is` and raw data are rejected.
+- A single condition collapses to itself; nested combinations are flattened.
+- Conditions are resolved independently against the base (patches go through
+  `complete` and then a strict refine). A failure points at the condition index,
+  for example `$[1]`.
+- Validation checks all conditions and aggregates the failures in an
+  `any`-style error tree.
+- Substitution and patches are applied to every condition. `fake` is not
+  supported and raises `NotImplementedError`.
+
 ## Check without an exception
 
 ```python

@@ -22,6 +22,7 @@ from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
 
+from ._combine import CombineSchema, _ensure_resolved, make_combine, resolve_combine
 from ._errors import RefinementError, make_refinement_error
 from ._patch import Patch, is_all_keys, is_as_is
 from ._refiner import (
@@ -122,6 +123,14 @@ class Patcher:
 
         current = _unwrap_alias(current)
 
+        if isinstance(current, CombineSchema):
+            return self._complete_combine(current, patch, path)
+
+        if isinstance(patch, CombineSchema):
+            from ._refiner import _refiner
+
+            return resolve_combine(_refiner, current, patch, path)
+
         patch_hook = getattr(current, "__d42_patch_props__", None)
         if patch_hook is not None:
             try:
@@ -174,6 +183,25 @@ class Patcher:
             path,
             f"{_schema_name(current)} can not be patched with {_schema_name(patch)}",
         )
+
+    def _complete_combine(self, current: CombineSchema, patch: Any,
+                          path: PathHolder) -> GenericSchema:
+        from ._refiner import _refiner
+
+        _ensure_resolved(current)
+
+        if isinstance(patch, CombineSchema):
+            _ensure_resolved(patch)
+            return cast(GenericSchema, make_combine(
+                tuple(current.props.types) + tuple(patch.props.types)
+            ))
+
+        members = []
+        for index, member in enumerate(current.props.types):
+            member_path = _child(path, index)
+            completed = self._complete(member, patch, member_path)
+            members.append(_refiner._refine(member, completed, member_path))
+        return cast(GenericSchema, make_combine(members))
 
     def _complete_alias_patch(self, current: GenericSchema,
                               patch: GenericTypeAliasSchema[Any],

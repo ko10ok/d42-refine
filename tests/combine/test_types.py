@@ -60,8 +60,8 @@ def test_str_alphabet_and_contains_combine():
 
 def test_bytes_combine():
     result = refine(schema.bytes, refine.combine(
-        schema.bytes.min_len(1),
-        schema.bytes.max_len(3),
+        schema.bytes.len(1, ...),
+        schema.bytes.len(..., 3),
     ))
 
     assert not validate(result, b"ab").has_errors()

@@ -67,7 +67,7 @@ def test_combine_representation_with_list_members():
     text = repr(combination)
 
     assert text.startswith("refine.combine(")
-    assert "schema.list.len(2)" in text
+    assert "schema.list(schema.int).len(2)" in text
     assert "schema.list(schema.int.min(1))" in text
 
 
