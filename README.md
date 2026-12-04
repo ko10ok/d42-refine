@@ -206,6 +206,7 @@ is_refinement(schema.int.min(1), schema.int)         # False
 ## Rules
 
 - `int` / `float`: stricter `min` / `max`.
+- `datetime`: stricter `min` / `max`; values are checked against the bounds.
 - `str` / `bytes`: stricter lengths; `contains` only narrower; `alphabet`
   only a subset; `regex` only equal.
 - `list`: elements, `type`, `...`, lengths, and `unique` are merged.

@@ -251,8 +251,8 @@ class Refiner:
 
     def _refine_ordered(self, base: GenericSchema, narrow: GenericSchema,
                         path: PathHolder) -> GenericSchema:
-        base_value = base.props.value
-        narrow_value = narrow.props.value
+        base_value = base.props.get("value")
+        narrow_value = narrow.props.get("value")
 
         if narrow_value is not Nil:
             self._assert_accepts(base, narrow_value, path)
@@ -265,10 +265,10 @@ class Refiner:
                 f"to be a subset of {_schema_name(base)}",
             )
 
-        base_min = base.props.min
-        base_max = base.props.max
-        narrow_min = narrow.props.min
-        narrow_max = narrow.props.max
+        base_min = base.props.get("min")
+        base_max = base.props.get("max")
+        narrow_min = narrow.props.get("min")
+        narrow_max = narrow.props.get("max")
 
         if base_min is not Nil:
             if (narrow_min is Nil) or (narrow_min < base_min):
@@ -875,7 +875,7 @@ class Refiner:
     def visit_datetime(self, schema: DateTimeSchema, *,
                        narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> DateTimeSchema:
         self._expect(schema, narrow, DateTimeSchema, path)
-        return cast(DateTimeSchema, self._refine_value(schema, narrow, path))
+        return cast(DateTimeSchema, self._refine_ordered(schema, narrow, path))
 
     def visit_date(self, schema: DateSchema, *,
                    narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> DateSchema:

@@ -156,6 +156,62 @@ def test_datetime_refinement():
         assert res == schema.datetime(value)
 
 
+def test_datetime_min_refinement():
+    with given:
+        min_value = datetime(2024, 1, 1, 12, 30)
+        narrow_min = datetime(2024, 2, 1, 12, 30)
+        base = schema.datetime.min(min_value)
+        narrow = schema.datetime.min(narrow_min)
+
+    with when:
+        res = refine(base, narrow)
+
+    with then:
+        assert res == schema.datetime.min(narrow_min)
+
+
+def test_datetime_max_refinement():
+    with given:
+        max_value = datetime(2024, 12, 1, 12, 30)
+        narrow_max = datetime(2024, 11, 1, 12, 30)
+        base = schema.datetime.max(max_value)
+        narrow = schema.datetime.max(narrow_max)
+
+    with when:
+        res = refine(base, narrow)
+
+    with then:
+        assert res == schema.datetime.max(narrow_max)
+
+
+def test_datetime_min_max_refinement():
+    with given:
+        base = schema.datetime.min(datetime(2024, 1, 1)).max(datetime(2024, 12, 31))
+        narrow = schema.datetime.min(datetime(2024, 2, 1)).max(datetime(2024, 11, 30))
+
+    with when:
+        res = refine(base, narrow)
+
+    with then:
+        assert res == narrow
+
+
+def test_datetime_min_widening_error():
+    with given:
+        base = schema.datetime.min(datetime(2024, 2, 1))
+
+    with when, raises(RefinementError):
+        refine(base, schema.datetime.min(datetime(2024, 1, 1)))
+
+
+def test_datetime_max_widening_error():
+    with given:
+        base = schema.datetime.max(datetime(2024, 11, 1))
+
+    with when, raises(RefinementError):
+        refine(base, schema.datetime.max(datetime(2024, 12, 1)))
+
+
 def test_datetime_is_not_date_refinement_error():
     with given:
         value = datetime(2024, 1, 1, 12, 30)
