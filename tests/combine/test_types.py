@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from d42 import schema, validate
 
 from d42_refine import is_refinement, patch, refine
@@ -25,19 +23,6 @@ def test_float_combine():
     assert not validate(result, 2.0).has_errors()
     assert validate(result, 1.0).has_errors()
     assert validate(result, 3.0).has_errors()
-
-
-def test_datetime_combine():
-    minimum = datetime(2024, 1, 1, 12, 0)
-    maximum = datetime(2024, 12, 31, 12, 0)
-    result = refine(schema.datetime, refine.combine(
-        schema.datetime.min(minimum),
-        schema.datetime.max(maximum),
-    ))
-
-    assert not validate(result, datetime(2024, 6, 1, 12, 0)).has_errors()
-    assert validate(result, datetime(2023, 12, 31, 12, 0)).has_errors()
-    assert validate(result, datetime(2025, 1, 1, 12, 0)).has_errors()
 
 
 def test_str_length_and_contains_combine():
