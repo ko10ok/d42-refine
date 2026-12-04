@@ -24,7 +24,7 @@ from d42.declaration.types import (
 )
 from d42.substitution import substitute
 from d42.substitution.errors import SubstitutionError
-from d42.utils import is_ellipsis
+from d42.utils import from_native, is_ellipsis
 from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
@@ -144,8 +144,14 @@ class Refiner:
         if isinstance(narrow, CombineSchema):
             return resolve_combine(self, base, narrow, path)
 
+        if isinstance(narrow, Patch):
+            from ._patcher import _patcher
+
+            completed = _patcher._complete(base, narrow, path)
+            return self._refine(base, completed, path)
+
         if not isinstance(narrow, Schema):
-            return cast(GenericSchema, substitute(base, narrow))
+            return self._apply_data(base, narrow, path)
 
         narrow = _unwrap_alias(narrow)
 
@@ -157,6 +163,121 @@ class Refiner:
             return cast(GenericSchema, refine_method(self, narrow=narrow, path=path))
 
         return cast(GenericSchema, base.__accept__(cast(Any, self), narrow=narrow, path=path))
+
+    def _apply_value(self, base: GenericSchema, narrow: Any,
+                     path: PathHolder) -> GenericSchema:
+        """Apply a nested value, choosing refinement or substitution by type."""
+        if isinstance(narrow, Patch):
+            from ._patcher import _patcher
+
+            completed = _patcher._complete(base, narrow, path)
+            return self._refine(base, completed, path)
+
+        if isinstance(narrow, CombineSchema):
+            return resolve_combine(self, base, narrow, path)
+
+        if isinstance(narrow, Schema):
+            return self._refine(base, narrow, path)
+
+        return self._apply_data(base, narrow, path)
+
+    def _apply_data(self, base: GenericSchema, narrow: Any,
+                    path: PathHolder) -> GenericSchema:
+        """Apply raw data, refining schema leaves at every nesting level."""
+        if isinstance(base, GenericTypeAliasSchema):
+            return cast(GenericSchema, substitute(base, narrow))
+
+        if isinstance(narrow, dict) and isinstance(base, DictSchema):
+            return self._apply_dict_data(base, narrow, path)
+
+        if isinstance(narrow, list) and isinstance(base, ListSchema):
+            return self._apply_list_data(base, narrow, path)
+
+        return cast(GenericSchema, substitute(base, narrow))
+
+    def _apply_dict_data(self, base: DictSchema, data: Dict[Any, Any],
+                         path: PathHolder) -> DictSchema:
+        source_keys = base.props.keys
+        if source_keys is Nil:
+            result: Dict[Any, Any] = {...: (..., False)}
+        else:
+            result = dict(source_keys)
+
+        has_wildcard = ... in result
+
+        for key, value in data.items():
+            if is_ellipsis(key):
+                return cast(DictSchema, substitute(base, data))
+
+            if key not in result:
+                if not has_wildcard:
+                    raise SubstitutionError(f"Unknown key {key!r}")
+                result[key] = (self._data_schema(value), False)
+                continue
+
+            base_value, base_flag = result[key]
+
+            if is_absent(value):
+                if not (is_absent(base_flag) or bool(base_flag)):
+                    raise SubstitutionError(
+                        f"Cannot use optional.absent for non-optional key {key!r}"
+                    )
+                result[key] = (base_value, optional.absent)
+                continue
+
+            if is_present(value):
+                result[key] = (base_value, False)
+                continue
+
+            if is_ellipsis(value):
+                result[key] = (base_value, False)
+                continue
+
+            result[key] = (
+                self._apply_value(base_value, value, _child(path, key)),
+                False,
+            )
+
+        return base.__class__(base.props.update(keys=result))
+
+    def _data_schema(self, value: Any) -> GenericSchema:
+        if isinstance(value, Patch):
+            return value.schema
+        if isinstance(value, Schema):
+            return value
+        return from_native(value)
+
+    def _apply_list_data(self, base: ListSchema, data: List[Any],
+                         path: PathHolder) -> ListSchema:
+        if not any(isinstance(item, (Schema, Patch)) for item in data):
+            return cast(ListSchema, substitute(base, data))
+
+        shape = _list_shape(base)
+
+        if shape.kind == "fixed":
+            if len(data) != len(shape.elements):
+                return cast(ListSchema, substitute(base, data))
+            elements = [
+                self._apply_value(base_element, value, _child(path, index))
+                for index, (base_element, value) in enumerate(
+                    zip(shape.elements, data)
+                )
+            ]
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        if shape.kind == "type":
+            base_type = cast(GenericSchema, shape.type_schema)
+            elements = [
+                self._apply_value(base_type, value, _child(path, index))
+                for index, value in enumerate(data)
+            ]
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        if shape.kind == "any":
+            elements = [self._data_schema(value) for value in data]
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        return cast(ListSchema, substitute(base, data))
 
     def visit(self, schema: GenericSchema, *,
               narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> GenericSchema:

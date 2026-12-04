@@ -6,7 +6,7 @@ from d42.declaration import Props, Schema
 from pytest import raises
 from th import PathHolder
 
-from d42_refine import Refiner, RefinementError, refine
+from d42_refine import RefinementError, Refiner, refine
 
 
 class EvenIntSchema(Schema[Props]):

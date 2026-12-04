@@ -2,11 +2,19 @@ from copy import deepcopy
 from typing import Any, Iterable, List, Tuple, cast
 
 from d42.declaration import GenericSchema, Props, Schema
+from d42.declaration.types import AnySchema
 from d42.validation import ValidationResult
 from d42.validation.errors import SchemaMismatchValidationError
 from niltype import Nil, Nilable
 from th import PathHolder
 
+from ._errors import (
+    CombineApplicationError,
+    CombineConstructionError,
+    CombineError,
+    RefinementError,
+    format_path,
+)
 from ._patch import Patch, is_as_is
 
 __all__ = (
@@ -101,7 +109,7 @@ def _is_unresolved(types: Iterable[Any]) -> bool:
 
 def _ensure_resolved(schema: CombineSchema) -> None:
     if _is_unresolved(schema.props.types):
-        raise TypeError(
+        raise CombineApplicationError(
             "CombineSchema must apply to a base schema first; "
             "resolve its patches with refine/complete before use"
         )
@@ -111,7 +119,9 @@ def make_combine(conditions: Iterable[Any]) -> Any:
     """Build a combination, collapsing a single condition to itself."""
     members = list(conditions)
     if len(members) == 0:
-        raise ValueError("refine.combine() requires at least one condition")
+        raise CombineConstructionError(
+            "refine.combine() requires at least one condition"
+        )
     if len(members) == 1:
         return members[0]
     return CombineSchema(CombineProps().update(types=tuple(members)))
@@ -124,18 +134,22 @@ def combine(*conditions: Any) -> Any:
     must satisfy all resulting schemas.
     """
     if len(conditions) == 0:
-        raise ValueError("refine.combine() requires at least one condition")
+        raise CombineConstructionError(
+            "refine.combine() requires at least one condition"
+        )
 
     flattened: List[Any] = []
     for condition in conditions:
         if is_as_is(condition):
-            raise ValueError("patch.as_is can not be used as a combine condition")
+            raise CombineConstructionError(
+                "patch.as_is can not be used as a combine condition"
+            )
         if isinstance(condition, CombineSchema):
             flattened.extend(condition.props.types)
         elif isinstance(condition, (Patch, Schema)):
             flattened.append(condition)
         else:
-            raise TypeError(
+            raise CombineConstructionError(
                 f"combine conditions must be a schema or patch, got {condition!r}"
             )
 
@@ -156,7 +170,7 @@ def _resolve_condition(refiner: Any, base: GenericSchema, condition: Any,
     if isinstance(condition, Schema):
         return cast(GenericSchema, refiner._refine(base, condition, path))
 
-    raise TypeError(
+    raise CombineConstructionError(
         f"combine conditions must be a schema or patch, got {condition!r}"
     )
 
@@ -167,7 +181,14 @@ def resolve_combine(refiner: Any, base: GenericSchema,
     resolved: List[GenericSchema] = []
     for index, condition in enumerate(combination.props.types):
         condition_path = _path_child(path, index)
-        resolved.append(_resolve_condition(refiner, base, condition, condition_path))
+        try:
+            resolved.append(
+                _resolve_condition(refiner, base, condition, condition_path)
+            )
+        except CombineError:
+            raise
+        except RefinementError as exception:
+            raise CombineError(str(exception))
     return cast(GenericSchema, make_combine(resolved))
 
 
@@ -182,19 +203,47 @@ def refine_combine_base(refiner: Any, base: CombineSchema, narrow: Any,
         members: List[GenericSchema] = []
         for index, member in enumerate(base.props.types):
             member_path = _path_child(path, index)
-            completed = _patcher._complete(member, narrow, member_path)
-            members.append(cast(
-                GenericSchema, refiner._refine(member, completed, member_path),
-            ))
+            try:
+                completed = _patcher._complete(member, narrow, member_path)
+                members.append(cast(
+                    GenericSchema,
+                    refiner._refine(member, completed, member_path),
+                ))
+            except CombineError:
+                raise
+            except RefinementError as exception:
+                raise CombineError(str(exception))
         return cast(GenericSchema, make_combine(members))
 
     if isinstance(narrow, CombineSchema):
         _ensure_resolved(narrow)
+        extra: List[GenericSchema] = []
+        for index, condition in enumerate(narrow.props.types):
+            condition_path = _path_child(path, index)
+            if isinstance(condition, Patch):
+                from ._patcher import _patcher
+
+                completed = _patcher._complete(base, condition, condition_path)
+                if isinstance(completed, CombineSchema):
+                    extra.extend(completed.props.types)
+                else:
+                    extra.append(completed)
+                continue
+
+            if isinstance(condition, Schema):
+                _validate_combine_narrow(refiner, base, condition, condition_path)
+                extra.append(condition)
+                continue
+
+            raise CombineError(
+                f"{condition_path}: unsupported combine condition {condition!r}"
+            )
         return cast(GenericSchema, make_combine(
-            tuple(base.props.types) + tuple(narrow.props.types)
+            tuple(base.props.types) + tuple(extra)
         ))
 
     if isinstance(narrow, Schema):
+        _validate_combine_narrow(refiner, base, narrow, path)
         return cast(GenericSchema, make_combine(
             tuple(base.props.types) + (narrow,)
         ))
@@ -202,3 +251,24 @@ def refine_combine_base(refiner: Any, base: CombineSchema, narrow: Any,
     from d42.substitution import substitute
 
     return cast(GenericSchema, substitute(base, narrow))
+
+
+def _validate_combine_narrow(refiner: Any, base: CombineSchema,
+                             narrow: GenericSchema,
+                             path: PathHolder) -> None:
+    """Ensure a new condition can intersect the existing combined conditions.
+
+    Adding a condition always narrows or keeps the intersection unchanged, so
+    the only invalid input is a condition of an incompatible kind. A wider
+    same-kind schema is accepted and has no effect on the result.
+    """
+    for index, member in enumerate(base.props.types):
+        if isinstance(member, AnySchema) or isinstance(narrow, AnySchema):
+            continue
+        if not isinstance(narrow, member.__class__):
+            member_path = _path_child(path, index)
+            raise CombineError(
+                f"{format_path(member_path)}: "
+                f"{narrow.__class__.__name__} is incompatible with combined "
+                f"{member.__class__.__name__}"
+            )

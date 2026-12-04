@@ -124,7 +124,8 @@ existing optional key.
 
 A schema used with `refine` or inside `refine.combine` is treated as a full
 schema and must be a narrower schema on its own. A patch inherits omitted
-properties from the base.
+properties from the base. The same rule applies recursively: a plain schema
+nested inside a patch is complete, while a nested `patch.*` stays partial.
 
 ```python
 base = schema.str.len(5, 10)
@@ -195,13 +196,16 @@ enable_schema_substitution()
 
 ### Data means substitution
 
-Passing data as the second argument delegates to d42 substitution instead of
-creating a narrower schema.
+Passing data as the second argument substitutes it into the base schema. Schema
+leaves inside nested data are still refined rather than converted to data.
 
 ```python
-base = schema.dict({"id": schema.int})
+base = schema.dict({"id": schema.int.min(1)})
 refine(base, {"id": 1})
-# schema.dict({"id": schema.int(1)})
+# schema.dict({"id": schema.int(1).min(1)})
+
+refine(base, {"id": schema.int.min(1).max(10)})
+# schema.dict({"id": schema.int.min(1).max(10)})
 ```
 
 ### Errors carry the path
@@ -217,6 +221,10 @@ refine(
 )
 # RefinementError: $['user']['id']: ...
 ```
+
+`RefinementError` covers narrowing failures. Patch construction failures raise
+`PatchConstructionError`, and combinations use `CombineError`,
+`CombineConstructionError`, and `CombineApplicationError`.
 
 ## More examples
 

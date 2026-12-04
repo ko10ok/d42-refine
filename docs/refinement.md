@@ -132,6 +132,14 @@ refine(schema.dict({"id": schema.int}), {"id": 1})
 # schema.dict({"id": schema.int(1)}) — same as d42.substitution.substitute(...)
 ```
 
+Dispatch happens at every level: schema leaves inside nested data are refined,
+not treated as raw data.
+
+```python
+refine(schema.dict({"id": schema.int.min(1)}), {"id": schema.int.min(1).max(10)})
+# schema.dict({"id": schema.int.min(1).max(10)})
+```
+
 ### Aliases are preserved
 
 ```python

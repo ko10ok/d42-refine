@@ -18,20 +18,14 @@ from d42.declaration.types import (
     UUID4Schema,
     optional,
 )
-from d42.utils import is_ellipsis
+from d42.utils import from_native, is_ellipsis
 from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
 
 from ._combine import CombineSchema, _ensure_resolved, make_combine, resolve_combine
 from ._errors import RefinementError, make_refinement_error
-from ._patch import (
-    Patch,
-    is_absent_marker,
-    is_all_keys,
-    is_as_is,
-    is_required_marker,
-)
+from ._patch import Patch, is_absent_marker, is_all_keys, is_as_is, is_required_marker
 from ._refiner import (
     _child,
     _key_mode,
@@ -191,6 +185,43 @@ class Patcher:
             path,
             f"{_schema_name(current)} can not be patched with {_schema_name(patch)}",
         )
+
+    def _complete_nested(self, current: GenericSchema, value: Any,
+                         path: PathHolder) -> GenericSchema:
+        """Complete a value nested inside a patch.
+
+        A nested ``patch.*`` is partial and inherits from ``current``. A nested
+        plain schema is complete and must narrow ``current`` on its own. Raw
+        data is applied by substitution, recursively so that schema leaves
+        inside the data are still refined.
+        """
+        if is_as_is(value):
+            return current
+
+        if isinstance(value, Patch):
+            return self._complete(current, value, path)
+
+        if isinstance(value, Schema):
+            from ._refiner import _refiner
+
+            return _refiner._refine(current, value, path)
+
+        from ._refiner import _refiner
+
+        return _refiner._apply_data(current, value, path)
+
+    def _value_schema(self, value: Any) -> GenericSchema:
+        if isinstance(value, Patch):
+            return value.schema
+        if isinstance(value, Schema):
+            return value
+        try:
+            return from_native(value)
+        except ValueError:
+            raise make_refinement_error(
+                PathHolder(),
+                f"value {value!r} can not be converted to a schema",
+            )
 
     def _complete_combine(self, current: CombineSchema, patch: Any,
                           path: PathHolder) -> GenericSchema:
@@ -381,15 +412,16 @@ class Patcher:
         return {**lengths, "unique": unique}
 
     def _complete_list_type(self, current: ListSchema, base_shape: _ListShape,
-                            patch_type: GenericSchema, path: PathHolder) -> GenericSchema:
+                            patch_type: Any, path: PathHolder) -> GenericSchema:
         if base_shape.kind == "type":
-            return self._complete(cast(GenericSchema, base_shape.type_schema),
-                                  patch_type, path)
+            return self._complete_nested(
+                cast(GenericSchema, base_shape.type_schema), patch_type, path
+            )
         if base_shape.kind == "any":
-            return patch_type
+            return self._value_schema(patch_type)
         if base_shape.elements:
-            return self._complete(base_shape.elements[0], patch_type, path)
-        return patch_type
+            return self._complete_nested(base_shape.elements[0], patch_type, path)
+        return self._value_schema(patch_type)
 
     def _complete_list_elements(self, current: ListSchema, base_shape: _ListShape,
                                 patch_elements: List[Any],
@@ -430,13 +462,11 @@ class Patcher:
                         _child(path, index),
                         "can not reuse a list element outside the base list",
                     )
-                completed.append(element)
+                completed.append(self._value_schema(element))
             else:
-                try:
-                    completed.append(self._complete(base_element, element,
-                                                    _child(path, index)))
-                except RefinementError as exception:
-                    raise make_refinement_error(_child(path, index), str(exception))
+                completed.append(self._complete_nested(
+                    base_element, element, _child(path, index)
+                ))
         return completed
 
     def _find_list_offset(self, base_elems: List[Any], patch_concrete: List[Any],
@@ -450,8 +480,10 @@ class Patcher:
         for offset in range(limit + 1):
             try:
                 for index, base_element in enumerate(base_elems):
-                    self._complete(base_element, patch_concrete[offset + index], path)
-            except RefinementError:
+                    self._complete_nested(
+                        base_element, patch_concrete[offset + index], path
+                    )
+            except (RefinementError, TypeError):
                 continue
             return offset
         return None
@@ -555,7 +587,7 @@ class Patcher:
                 elif is_required_marker(patch_value):
                     result[key] = (AnySchema(), False)
                 else:
-                    result[key] = (patch_value, patch_flag)
+                    result[key] = (self._value_schema(patch_value), patch_flag)
 
             if keep_wildcard:
                 result[...] = (..., False)
@@ -629,10 +661,9 @@ class Patcher:
                         f"key {key!r} is forbidden by the base schema",
                     )
 
-                try:
-                    completed = self._complete(base_value, patch_value, _child(path, key))
-                except RefinementError as exception:
-                    raise make_refinement_error(_child(path, key), str(exception))
+                completed = self._complete_nested(
+                    base_value, patch_value, _child(path, key)
+                )
                 result[key] = (completed, patch_flag)
                 continue
 
@@ -666,7 +697,7 @@ class Patcher:
                     f"key {key!r} is unknown for the base schema",
                 )
 
-            result[key] = (patch_value, patch_flag)
+            result[key] = (self._value_schema(patch_value), patch_flag)
 
         return current.__class__(current.props.update(keys=result))
 

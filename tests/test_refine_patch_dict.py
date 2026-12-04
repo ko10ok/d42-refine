@@ -238,3 +238,84 @@ def test_dict_patch_supports_non_string_keys():
         1: schema.int.min(1).max(5),
         (1, 2): schema.str,
     })
+
+
+def test_dict_patch_nested_schema_is_complete():
+    current = schema.dict({
+        "user": schema.dict({
+            "id": schema.int,
+            "name": schema.str,
+        }),
+    })
+
+    with raises(RefinementError):
+        refine(current, patch.dict({
+            "user": schema.dict({"id": schema.int.min(1)}),
+        }))
+
+
+def test_dict_patch_nested_schema_can_narrow_when_complete():
+    current = schema.dict({
+        "user": schema.dict({
+            "id": schema.int,
+            "name": schema.str,
+        }),
+    })
+
+    result = refine(current, patch.dict({
+        "user": schema.dict({
+            "id": schema.int.min(1),
+            "name": schema.str,
+        }),
+    }))
+
+    assert result == schema.dict({
+        "user": schema.dict({
+            "id": schema.int.min(1),
+            "name": schema.str,
+        }),
+    })
+
+
+def test_dict_patch_nested_patch_is_still_partial():
+    current = schema.dict({
+        "user": schema.dict({
+            "id": schema.int,
+            "name": schema.str,
+        }),
+    })
+
+    result = refine(current, patch.dict({
+        "user": patch.dict({"id": patch.int.min(1)}),
+    }))
+
+    assert result == schema.dict({
+        "user": schema.dict({
+            "id": schema.int.min(1),
+            "name": schema.str,
+        }),
+    })
+
+
+def test_dict_patch_optional_key_removal_is_visible_in_repr():
+    current = schema.dict({
+        "id": schema.int,
+        optional("deleted_at"): schema.str,
+    })
+
+    result = refine(current, patch.dict({"deleted_at": patch.absent}))
+
+    assert "deleted_at" in repr(result)
+    assert "optional.absent" in repr(result)
+    assert not validate(result, {"id": 1}).has_errors()
+    assert validate(result, {"id": 1, "deleted_at": "x"}).has_errors()
+
+
+def test_dict_patch_error_path_is_not_duplicated():
+    current = schema.dict({"id": schema.int})
+
+    with raises(RefinementError) as exception:
+        refine(current, patch.dict({optional("id"): patch.int}))
+
+    message = str(exception.value)
+    assert message.count("$['id']") == 1, message

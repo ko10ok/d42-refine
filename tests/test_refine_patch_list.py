@@ -233,3 +233,28 @@ def test_list_patch_elements_inherit_length():
     res = refine(current, patch.list([..., patch.int.min(1), ...]))
 
     assert res == schema.list([..., schema.int.min(1), ...]).len(1, 5)
+
+
+def test_list_patch_nested_schema_is_complete():
+    current = schema.list([
+        schema.dict({"id": schema.int, "name": schema.str}),
+    ])
+
+    with raises(RefinementError):
+        refine(current, patch.list([
+            schema.dict({"id": schema.int.min(1)}),
+        ]))
+
+
+def test_list_patch_nested_schema_can_narrow_when_complete():
+    current = schema.list([
+        schema.dict({"id": schema.int, "name": schema.str}),
+    ])
+
+    result = refine(current, patch.list([
+        schema.dict({"id": schema.int.min(1), "name": schema.str}),
+    ]))
+
+    assert result == schema.list([
+        schema.dict({"id": schema.int.min(1), "name": schema.str}),
+    ])

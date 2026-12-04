@@ -129,12 +129,38 @@ refine(combination, patch.int(5))
 
 Substitution works the same way: the value is substituted into every member.
 
+### Refining a combination with another schema
+
+A resolved combination can itself be narrowed. A schema of the same kind adds
+a condition; a wider schema of the same kind leaves the combination unchanged;
+an incompatible kind raises `CombineError` instead of building an empty
+intersection.
+
+```python
+combination = refine(schema.int, refine.combine(
+    schema.int.min(1),
+    schema.int.max(10),
+))
+
+refine(combination, schema.int.min(5).max(8))
+# the accepted range becomes 5..8
+
+refine(combination, schema.int)
+# unchanged: 1..10
+
+refine(combination, schema.str)
+# CombineError: incompatible schema kind
+```
+
 ## Things to know
 
 - Conditions must be applied to a base first. An unresolved combination that
-  still contains patches raises `TypeError` when validated, substituted, or
-  faked.
-- `refine.combine()` with no conditions raises `ValueError`.
+  still contains patches raises `CombineApplicationError` (a `TypeError`) when
+  validated, substituted, or faked.
+- `refine.combine()` with no conditions or invalid conditions raises
+  `CombineConstructionError` (a `ValueError` and `TypeError`).
+- A resolved combination that can not be narrowed raises `CombineError` (a
+  `RefinementError`).
 - `patch.as_is`, `patch.absent`, `patch.required`, and raw data are rejected as
   conditions.
 - Empty intersections are allowed at construction time; they are not detected

@@ -71,10 +71,12 @@ current = schema.dict({
 refine(current, patch.dict({
     "deleted_at": patch.absent,
 }))
-# schema.dict({"id": schema.int})
+# schema.dict({"id": schema.int, optional("deleted_at"): optional.absent})
 ```
 
-Removing a required key raises `RefinementError`.
+The absent key stays visible in `repr` so the result can not be mistaken for a
+dict that never had the key. Removing a required key raises
+`RefinementError`.
 
 ### Require an optional key with `patch.required`
 
@@ -144,6 +146,25 @@ refine(
 # schema.dict({"user": schema.dict({"id": schema.int.min(5)})})
 ```
 
+A nested `patch.*` stays partial and inherits from the current schema. A plain
+schema nested inside a patch is still complete, the same as at the top level:
+
+```python
+current = schema.dict({
+    "user": schema.dict({"id": schema.int, "name": schema.str}),
+})
+
+refine(current, patch.dict({
+    "user": schema.dict({"id": schema.int.min(1), "name": schema.str}),
+}))
+# ok: the nested schema lists every user key
+
+refine(current, patch.dict({
+    "user": schema.dict({"id": schema.int.min(1)}),
+}))
+# RefinementError: the nested schema omits "name"
+```
+
 ### Value and properties together
 
 ```python
@@ -189,9 +210,12 @@ Outside `schema.dict`, use `patch.as_is` for list positions and length bounds.
 - A patch can not widen the current schema; widening raises
   `RefinementError`. A no-op patch is allowed.
 - Scalar, list, and dict properties are inherited when omitted.
+- Nested `patch.*` values are partial; nested plain schemas are complete.
 - In `patch.dict`, omitted keys are inherited. Use `patch.absent` to remove a
-  key and `patch.required` to make it required.
-- `patch.as_is` inside `patch.dict` is an error because it does nothing there.
+  key and `patch.required` to make it required. An absent key remains visible
+  as `optional("<key>"): optional.absent` in `repr`.
+- `patch.as_is` inside `patch.dict` raises `PatchConstructionError` because it
+  does nothing there.
 - List positions are patched positionally. Use `patch.as_is` at a position to
   keep it.
 - `...` may appear only where the current list has `...`.
