@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from baby_steps import given, then, when
 from d42 import schema
@@ -23,7 +25,7 @@ def test_str_lengths_refinement():
     schema.str.len(0, 20),
     schema.str.len(3, ...),
 ])
-def test_str_wider_lengths_error(narrow):
+def test_str_wider_lengths_error(narrow: Any):
     with given:
         base = schema.str.len(1, 10)
 

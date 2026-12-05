@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from baby_steps import given, then, when
 from d42 import schema, validate
@@ -49,7 +51,7 @@ def test_int_identity_patch():
         schema.int.min(1).max(10),
     ),
 ])
-def test_int_patch_narrows(current, patch_schema, expected):
+def test_int_patch_narrows(current: Any, patch_schema: Any, expected: Any):
     with given:
         pass
 
@@ -70,7 +72,7 @@ def test_int_patch_narrows(current, patch_schema, expected):
     (schema.int.min(1), patch.int.max(0)),
     (schema.int.max(10), patch.int.min(11)),
 ])
-def test_int_patch_widens_error(current, patch_schema):
+def test_int_patch_widens_error(current: Any, patch_schema: Any):
     with given:
         pass
 
@@ -97,7 +99,7 @@ def test_int_patch_fixed_value_stays_fixed():
     (schema.int(5), patch.int.min(5).max(5)),
     (schema.int(5), patch.int.min(1).max(10)),
 ])
-def test_int_patch_keeps_fixed_value_inside_range(current, patch_schema):
+def test_int_patch_keeps_fixed_value_inside_range(current: Any, patch_schema: Any):
     res = refine(current, patch_schema)
 
     assert validate(res, 5).has_errors() is False
@@ -110,7 +112,7 @@ def test_int_patch_keeps_fixed_value_inside_range(current, patch_schema):
     (schema.int(5), patch.int.min(6)),
     (schema.int(5), patch.int.max(4)),
 ])
-def test_int_patch_fixed_value_outside_patch_error(current, patch_schema):
+def test_int_patch_fixed_value_outside_patch_error(current: Any, patch_schema: Any):
     with raises(RefinementError):
         refine(current, patch_schema)
 
@@ -130,7 +132,7 @@ def test_int_patch_value_and_bound_contradiction_is_declaration_error():
     (schema.float, patch.int),
     (schema.int.min(0).max(1), patch.bool),
 ])
-def test_int_patch_does_not_mix_types(current, patch_schema):
+def test_int_patch_does_not_mix_types(current: Any, patch_schema: Any):
     with raises(RefinementError):
         refine(current, patch_schema)
 
@@ -152,7 +154,7 @@ def test_int_patch_does_not_mix_types(current, patch_schema):
         schema.float.min(0.5).max(2.5),
     ),
 ])
-def test_float_patch_narrows(current, patch_schema, expected):
+def test_float_patch_narrows(current: Any, patch_schema: Any, expected: Any):
     assert refine(current, patch_schema) == expected
 
 
@@ -161,7 +163,7 @@ def test_float_patch_narrows(current, patch_schema, expected):
     (schema.float.min(0.5).max(2.5), patch.float.max(2.6)),
     (schema.float.min(0.5).max(2.5), patch.float.min(2.5).max(0.5)),
 ])
-def test_float_patch_widens_error(current, patch_schema):
+def test_float_patch_widens_error(current: Any, patch_schema: Any):
     with raises(RefinementError):
         refine(current, patch_schema)
 

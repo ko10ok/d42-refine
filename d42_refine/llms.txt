@@ -1,18 +1,31 @@
 # d42-refine
 
-Schema refinement and partial patching for d42. `refine(base, narrow)` returns
-a schema that accepts only values accepted by both `base` and `narrow`.
-`refine(current, patch)` applies a partial patch that may only narrow `current`.
+Schema refinement for d42.
+
+`d42-refine` narrows d42 schemas.
+
+Narrow by choosing a fully described subschema, or refine checks in place.
+Complete schemas can be intersected with `%`, and independent checks can be
+combined with `refine.combine(...)`.
+
+`refine(base, narrow_schema)` treats the second argument as a complete schema.
+`refine(current, narrow_patch)` uses `current` as the base and inherits omitted
+parts.
 
 ## API
 
 ```python
 from d42 import schema
 from d42_refine import (
+    CombineApplicationError,
+    CombineConstructionError,
+    CombineError,
+    CombineSchema,
     Patch,
+    PatchConstructionError,
     RefinementError,
     Refiner,
-    as_is,
+    combine,
     complete,
     disable_schema_substitution,
     enable_schema_substitution,
@@ -24,22 +37,39 @@ from d42_refine import (
 )
 ```
 
-- `refine(schema, schema) -> Schema` — intersection of two schemas.
+- `refine(schema, schema) -> Schema` — intersection of two full schemas. The
+  narrow schema does not inherit omitted properties from the base.
 - `refine(schema, patch) -> Schema` — complete a partial patch with the current
-  schema, then intersect.
-- `refine(schema, value) -> Schema` — same as
-  `d42.substitution.substitute(schema, value)`.
+  schema, then intersect. Omitted scalar, list, and dict properties are
+  inherited.
+- `refine(schema, value) -> Schema` — data substitution, but schema leaves
+  inside nested data are refined instead of being converted to data.
+- `refine.combine(c1, c2, ...)` / `combine(...)` — combine schemas or patches
+  into a `CombineSchema` whose value must satisfy every condition. One
+  condition collapses to itself; nested combinations are flattened.
 - `patch.int`, `patch.float`, `patch.str`, `patch.bytes`, `patch.bool`,
   `patch.none`, `patch.date`, `patch.datetime`, `patch.uuid4`, `patch.list`,
   `patch.dict`, `patch.any` — partial schemas. `patch.custom(schema_instance)`
   patches a custom schema.
 - `complete(current, patch) -> Schema` — completion step without refinement.
-- `as_is` / `refine.as_is` — reuse the current schema. `refine.as_is("a", "b")`
-  reuses the named dict keys; `refine.as_is.all()` reuses every other dict key;
-  use plain `refine.as_is` as a list position.
+- `patch.as_is` — reuse the current schema. Use it as a list position or a
+  length bound. In `schema.dict`, `**patch.as_is` keeps every base key and
+  `**patch.as_is("a", "b")` keeps named keys. It is not valid inside
+  `patch.dict`, where omitted keys are inherited automatically.
+- `patch.absent` — remove an optional dict key or the `...` wildcard.
+- `patch.required` — make an optional dict key required without changing its
+  schema. On an unknown key with the `...` wildcard it gives `schema.any`.
 - `is_refinement(base, narrow) -> bool` — `True` if `refine` would succeed.
-- `RefinementError` — wider/incompatible/undecidable input. Message starts with
-  a path such as `$['items'][0]: ...`.
+- `RefinementError` — wider/incompatible/undecidable narrowing input. Message
+  starts with a path such as `$['items'][0]: ...`.
+- `PatchConstructionError` — invalid patch construction (for example
+  `patch.as_is` inside `patch.dict`). Subclass of `ValueError`.
+- `CombineError` — a resolved combination can not be narrowed. Subclass of
+  `RefinementError`.
+- `CombineConstructionError` — invalid conditions passed to `combine`.
+  Subclass of `CombineError`, `ValueError`, and `TypeError`.
+- `CombineApplicationError` — an unresolved combination is validated,
+  substituted, or faked. Subclass of `CombineError` and `TypeError`.
 - `enable_schema_substitution()` — enables `schema % schema` and
   `schema % patch`. Off by default; stays enabled globally until
   `disable_schema_substitution()`.
@@ -61,7 +91,13 @@ refine(
 
 refine(
     schema.dict({"id": schema.int.min(1).max(100), "name": schema.str}),
-    patch.dict({"id": patch.int.max(10), "name": refine.as_is}),
+    patch.dict({"id": patch.int.max(10)}),
+)
+# schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+
+refine(
+    schema.dict({"id": schema.int.min(1), "name": schema.str}),
+    schema.dict({**patch.as_is, "id": schema.int.min(1).max(10)}),
 )
 # schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 
@@ -78,9 +114,22 @@ refine(schema.int, 5)  # schema.int(5)
   only a subset; `regex` only equal.
 - `list`: elements, `type`, `...`, lengths, and `unique` are merged.
 - `dict`: keys refined recursively; required/optional/absent and `...` only
-  when allowed by the base.
+  when allowed by the base. Omitted optional keys become absent when refining
+  with a full schema. A `patch.dict` instead inherits omitted keys. An absent
+  key remains visible in `repr` as `optional('<key>'): optional.absent`.
 - `any`: each branch is refined; an incompatible branch is an error. One branch
   collapses to that branch.
+- Nested dispatch: a plain schema nested inside a patch is complete, while a
+  nested `patch.*` remains partial. Raw data nested inside data or patches is
+  substituted, but schema leaves are refined at every level.
+- `combine`: every condition is resolved independently against the base. Schema
+  conditions are complete and must not widen on their own; patch conditions are
+  completed first (`complete` + strict refine). Validation checks all conditions and
+  aggregates errors with `Schema N:` numbering; `$[i]` marks the failing
+  condition during resolution. Substitution and patches apply to every
+  member. Refining a resolved combination with a same-kind schema adds a
+  condition (a wider one is a no-op); an incompatible kind raises
+  `CombineError`. `fake` is not supported.
 - Aliases are preserved.
 - No implicit cross-type coercion: `bool` is not `int`, `int` is not `float`,
   `date` is not `datetime`, `str` is not `bytes`.
@@ -89,19 +138,24 @@ refine(schema.int, 5)  # schema.int(5)
 
 ## Patch semantics
 
-- Omitted scalar and list properties inherit from the current schema.
-- Use `refine.as_is` as a length bound to inherit it:
-  `patch.str.len(4, refine.as_is)` keeps the current maximum,
-  `patch.str.len(refine.as_is, 10)` keeps the current minimum.
-- Dict keys are not inherited implicitly. Use `refine.as_is` per key or
-  `refine.as_is.all()`.
-- List positions are patched positionally; use `refine.as_is` to keep one.
+- Omitted scalar, list, and dict properties inherit from the current schema.
+- Use `patch.as_is` as a length bound to inherit it:
+  `patch.str.len(4, patch.as_is)` keeps the current maximum,
+  `patch.str.len(patch.as_is, 10)` keeps the current minimum.
+- In `patch.dict`, omitted keys are inherited. Use `patch.absent` to remove an
+  optional key or the `...` wildcard, and `patch.required` to require an
+  optional key. Removing a required key raises `RefinementError`.
+- `patch.as_is` inside `patch.dict` raises `PatchConstructionError` because
+  omitted keys are already inherited.
+- List positions are patched positionally; use `patch.as_is` to keep one.
 - `...` is allowed only where the current list has `...` at the same position.
-- New dict keys require the current dict `...` wildcard.
-- A required dict key may not be omitted or made optional.
+- New dict keys require an unconstrained base dict or the `...` wildcard.
+- An optional dict key may become required with `patch.required`; a required
+  dict key may not be removed or made optional.
 - `value` and properties may coexist. Contradictions and empty ranges are
   rejected when the patch is applied.
-- Patches always narrow; widening raises `RefinementError`.
+- Patches can not widen; widening raises `RefinementError`.
+- A no-op patch is allowed and returns the current schema unchanged.
 
 ## Custom type
 

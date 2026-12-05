@@ -40,7 +40,6 @@ def test_nested_dict_list_patch():
             "id": patch.int.max(10),
             "tags": patch.list([patch.str.len(1, 5)]),
         }),
-        "meta": refine.as_is,
     })
 
     res = refine(current, patch_schema)
@@ -81,7 +80,6 @@ def test_nested_error_contains_full_path():
         "users": patch.list([
             patch.dict({
                 "id": patch.int.min(0),
-                "name": refine.as_is,
             }),
         ]),
     })
@@ -95,19 +93,17 @@ def test_nested_error_contains_full_path():
     assert "id" in message
 
 
-def test_nested_optional_key_narrowing():
+def test_nested_optional_key_is_inherited_by_default():
     current = schema.dict({
         "id": schema.int,
         optional("deleted_at"): schema.str,
     })
-    patch_schema = patch.dict({
-        "id": refine.as_is,
-    })
+    patch_schema = patch.dict({})
 
     res = refine(current, patch_schema)
 
     assert not validate(res, {"id": 1}).has_errors()
-    assert validate(res, {"id": 1, "deleted_at": "2024-01-01"}).has_errors()
+    assert not validate(res, {"id": 1, "deleted_at": "2024-01-01"}).has_errors()
 
 
 def test_is_refinement_accepts_valid_patch():
@@ -117,7 +113,6 @@ def test_is_refinement_accepts_valid_patch():
     })
     patch_schema = patch.dict({
         "id": patch.int.max(5),
-        "name": refine.as_is,
     })
 
     assert is_refinement(current, patch_schema)
@@ -130,7 +125,6 @@ def test_is_refinement_rejects_invalid_patch():
     })
     patch_schema = patch.dict({
         "id": patch.int.max(20),
-        "name": refine.as_is,
     })
 
     assert not is_refinement(current, patch_schema)

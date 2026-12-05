@@ -1,11 +1,24 @@
 import builtins
-from typing import Any, Dict, cast
+from typing import Any, Dict, Tuple, cast
 
 from d42 import schema
 from d42.declaration import GenericSchema, Props, Schema
-from d42.declaration.types import DictSchema, ListSchema
+from d42.declaration.errors import make_invalid_type_error
+from d42.declaration.types import DictProps, DictSchema, ListSchema, optional
+from d42.utils import is_ellipsis
+from niltype import Nil
 
-__all__ = ("AsIsSchema", "Patch", "as_is", "is_all_keys", "is_as_is", "patch",)
+from ._errors import PatchConstructionError
+
+__all__ = (
+    "AsIsSchema",
+    "Patch",
+    "is_absent_marker",
+    "is_all_keys",
+    "is_as_is",
+    "is_required_marker",
+    "patch",
+)
 
 
 class AsIsSchema(Schema[Props]):
@@ -16,25 +29,70 @@ class AsIsSchema(Schema[Props]):
 
     def __call__(self, *keys: Any) -> Dict[Any, "AsIsSchema"]:
         if len(set(keys)) != len(keys):
-            raise ValueError("refine.as_is keys must be unique")
+            raise PatchConstructionError("patch.as_is keys must be unique")
         return {key: self for key in keys}
 
-    def all(self) -> Dict[Any, "AsIsSchema"]:
-        return {_ALL_KEYS: self}
+    def keys(self) -> Tuple[Any, ...]:
+        return (_ALL_KEYS,)
+
+    def __getitem__(self, key: Any) -> "AsIsSchema":
+        if key is _ALL_KEYS:
+            return self
+        raise KeyError(key)
 
     def __repr__(self) -> str:
-        return "refine.as_is"
+        return "patch.as_is"
 
 
 class _AllKeys:
     def __repr__(self) -> str:
-        return "refine.as_is.all()"
+        return "patch.as_is"
 
 
 _ALL_KEYS = _AllKeys()
 _AS_IS = AsIsSchema()
 
 as_is = _AS_IS
+
+
+class _AbsentMarker:
+    """Marker that removes an optional dict key or the dict wildcard."""
+
+    def __accept__(self, visitor: Any, **kwargs: Any) -> Any:
+        visit = getattr(visitor, "visit", None)
+        if visit is None:
+            raise PatchConstructionError(
+                "patch.absent is only valid inside a patch"
+            )
+        return visit(self, **kwargs)
+
+    def __d42_represent__(self, representor: Any, **kwargs: Any) -> str:
+        return "patch.absent"
+
+    def __repr__(self) -> str:
+        return "patch.absent"
+
+
+class _RequiredMarker:
+    """Marker that makes an existing optional dict key required."""
+
+    def __accept__(self, visitor: Any, **kwargs: Any) -> Any:
+        visit = getattr(visitor, "visit", None)
+        if visit is None:
+            raise PatchConstructionError(
+                "patch.required is only valid inside a patch"
+            )
+        return visit(self, **kwargs)
+
+    def __d42_represent__(self, representor: Any, **kwargs: Any) -> str:
+        return "patch.required"
+
+    def __repr__(self) -> str:
+        return "patch.required"
+
+
+_ABSENT = _AbsentMarker()
+_REQUIRED = _RequiredMarker()
 
 
 def is_as_is(value: Any) -> bool:
@@ -45,6 +103,93 @@ def is_all_keys(value: Any) -> bool:
     return value is _ALL_KEYS
 
 
+def is_absent_marker(value: Any) -> bool:
+    return value is _ABSENT
+
+
+def is_required_marker(value: Any) -> bool:
+    return value is _REQUIRED
+
+
+def _build_dict_patch(keys: Dict[Any, Any]) -> DictSchema:
+    real_keys: Dict[Any, Any] = {}
+
+    for key, value in keys.items():
+        if is_all_keys(key):
+            raise PatchConstructionError(
+                "patch.as_is is not supported inside patch.dict; "
+                "omit the key to keep it"
+            )
+
+        if is_ellipsis(key):
+            if is_ellipsis(value) or is_absent_marker(value):
+                real_keys[key] = (value, False)
+                continue
+            if is_as_is(value):
+                raise PatchConstructionError(
+                    "patch.as_is does nothing inside patch.dict; "
+                    "omit the key to keep it"
+                )
+            if is_required_marker(value):
+                raise PatchConstructionError(
+                    "patch.required can not be used for the ... wildcard"
+                )
+            raise PatchConstructionError(
+                f"Unsupported patch value for ...: {value!r}"
+            )
+
+        real_key = key.key if isinstance(key, optional) else key
+        if real_key in real_keys:
+            raise PatchConstructionError(
+                f"duplicate key in patch.dict: {real_key!r}"
+            )
+
+        if is_as_is(value):
+            raise PatchConstructionError(
+                "patch.as_is does nothing inside patch.dict; "
+                "omit the key to keep it"
+            )
+
+        if is_ellipsis(value):
+            raise PatchConstructionError(
+                "`...` is only supported as a patch.dict key"
+            )
+
+        real_keys[real_key] = (value, isinstance(key, optional))
+
+    return DictSchema(DictProps().update(keys=real_keys))
+
+
+def _strip_nested_patches(schema: GenericSchema) -> GenericSchema:
+    """Remove partial-patch wrappers left after substituting a patch."""
+    if isinstance(schema, DictSchema):
+        keys = schema.props.keys
+        if keys is not Nil:
+            cleaned_keys = {}
+            for key, (value, flag) in keys.items():
+                if isinstance(value, Patch):
+                    value = _strip_nested_patches(value.schema)
+                cleaned_keys[key] = (value, flag)
+            return schema.__class__(schema.props.update(keys=cleaned_keys))
+        return schema
+
+    if isinstance(schema, ListSchema):
+        elements = schema.props.elements
+        if elements is not Nil:
+            cleaned_elements = []
+            for element in elements:
+                if isinstance(element, Patch):
+                    cleaned_elements.append(
+                        _strip_nested_patches(element.schema)
+                    )
+                else:
+                    cleaned_elements.append(element)
+            return schema.__class__(schema.props.update(elements=cleaned_elements))
+        return schema
+
+    return schema
+
+
 class Patch:
     """A partial schema used by ``refine`` to narrow the current schema."""
 
@@ -52,6 +197,17 @@ class Patch:
 
     def __init__(self, schema_: GenericSchema) -> None:
         self.schema = schema_
+
+    def __accept__(self, visitor: Any, **kwargs: Any) -> Any:
+        result = self.schema.__accept__(visitor, **kwargs)
+        if not isinstance(result, Schema):
+            return result
+
+        from d42.substitution import Substitutor
+
+        if isinstance(visitor, Substitutor):
+            result = _strip_nested_patches(result)
+        return Patch(result)
 
     def __getattr__(self, name: str) -> Any:
         attr = getattr(self.schema, name)
@@ -69,21 +225,20 @@ class Patch:
         result: Any
 
         if isinstance(target, DictSchema) and len(args) == 1 and isinstance(args[0], dict):
-            keys = {
-                key: (value.schema if isinstance(value, Patch) else value)
-                for key, value in args[0].items()
-            }
-            result = target(keys)
+            result = _build_dict_patch(args[0])
         elif isinstance(target, ListSchema) and len(args) == 1:
             value = args[0]
             if isinstance(value, list):
-                value = [
-                    item.schema if isinstance(item, Patch) else item
-                    for item in value
-                ]
+                for index, element in enumerate(value):
+                    if is_ellipsis(element) and index not in (0, len(value) - 1):
+                        raise PatchConstructionError(
+                            "`...` must be first or last element"
+                        )
+                result = target.__class__(target.props.update(elements=value))
             elif isinstance(value, Patch):
-                value = value.schema
-            result = target(value)
+                result = target.__class__(target.props.update(type=value))
+            else:
+                result = target(value)
         else:
             args = tuple(
                 value.schema if isinstance(value, Patch) else value
@@ -107,12 +262,18 @@ class Patch:
     def min_len(self, value: int) -> "Patch":
         if not hasattr(self.schema.props, "min_len"):
             raise AttributeError(f"{self.schema!r} has no min_len")
+        self._check_length(value)
         return Patch(self.schema.__class__(self.schema.props.update(min_len=value)))
 
     def max_len(self, value: int) -> "Patch":
         if not hasattr(self.schema.props, "max_len"):
             raise AttributeError(f"{self.schema!r} has no max_len")
+        self._check_length(value)
         return Patch(self.schema.__class__(self.schema.props.update(max_len=value)))
+
+    def _check_length(self, value: Any) -> None:
+        if not isinstance(value, int):
+            raise make_invalid_type_error(self.schema, value, (int,))
 
     def __repr__(self) -> str:
         return f"patch({self.schema!r})"
@@ -132,10 +293,14 @@ class _PatchNamespace:
     dict = Patch(schema.dict)
     any = Patch(schema.any)
 
+    as_is = _AS_IS
+    absent = _ABSENT
+    required = _REQUIRED
+
     @staticmethod
     def custom(schema_: GenericSchema) -> Patch:
         if not isinstance(schema_, Schema):
-            raise TypeError(f"{schema_!r} is not a schema")
+            raise PatchConstructionError(f"{schema_!r} is not a schema")
         return Patch(schema_)
 
     @staticmethod

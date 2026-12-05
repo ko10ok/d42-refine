@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -27,7 +28,7 @@ def test_int_refinement():
     schema.int.max(11),
     schema.int,
 ])
-def test_int_wider_refinement_error(narrow):
+def test_int_wider_refinement_error(narrow: Any):
     with given:
         base = schema.int.min(1).max(10)
 
