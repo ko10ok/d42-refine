@@ -1,6 +1,6 @@
 from typing import Any
 
-from d42.declaration.types import is_absent  # type: ignore[attr-defined]
+from d42.declaration.types import is_absent
 from d42.representation import Representor
 from d42.utils import is_ellipsis
 from niltype import Nil
@@ -49,4 +49,4 @@ def _visit_dict(self: Representor, schema: Any, *, indent: int = 0,
     return result
 
 
-Representor.visit_dict = _visit_dict  # type: ignore[assignment]
+setattr(Representor, "visit_dict", _visit_dict)

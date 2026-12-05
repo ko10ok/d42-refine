@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -35,7 +36,7 @@ OTHER_UUID_VALUE = UUID("00000000-0000-4000-8000-000000000002")
     (schema.uuid4(UUID_VALUE), patch.uuid4(UUID_VALUE), schema.uuid4(UUID_VALUE)),
     (schema.uuid4(UUID_VALUE), patch.uuid4, schema.uuid4(UUID_VALUE)),
 ])
-def test_value_only_patch_narrows(current, patch_schema, expected):
+def test_value_only_patch_narrows(current: Any, patch_schema: Any, expected: Any):
     assert refine(current, patch_schema) == expected
 
 
@@ -48,7 +49,7 @@ def test_value_only_patch_narrows(current, patch_schema, expected):
     ),
     (schema.uuid4(UUID_VALUE), patch.uuid4(OTHER_UUID_VALUE)),
 ])
-def test_value_only_patch_widens_error(current, patch_schema):
+def test_value_only_patch_widens_error(current: Any, patch_schema: Any):
     with raises(RefinementError):
         refine(current, patch_schema)
 

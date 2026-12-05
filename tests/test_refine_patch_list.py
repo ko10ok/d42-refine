@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from d42 import schema
 from d42.declaration.errors import DeclarationError
@@ -88,7 +90,7 @@ from d42_refine import RefinementError, patch, refine
         schema.list,
     ),
 ])
-def test_list_patch_narrows(current, patch_schema, expected):
+def test_list_patch_narrows(current: Any, patch_schema: Any, expected: Any):
     assert refine(current, patch_schema) == expected
 
 
@@ -127,7 +129,7 @@ def test_list_patch_narrows(current, patch_schema, expected):
     (schema.list(schema.int), patch.list(patch.str)),
 ]
 )
-def test_list_patch_shape_or_type_error(current, patch_schema):
+def test_list_patch_shape_or_type_error(current: Any, patch_schema: Any):
     with raises(RefinementError):
         refine(current, patch_schema)
 
@@ -164,7 +166,7 @@ def test_list_patch_shape_or_type_error(current, patch_schema):
         schema.list(schema.int).len(3),
     ),
 ])
-def test_list_patch_keeps_or_tightens_properties(current, patch_schema, expected):
+def test_list_patch_keeps_or_tightens_properties(current: Any, patch_schema: Any, expected: Any):
     assert refine(current, patch_schema) == expected
 
 
@@ -177,7 +179,7 @@ def test_list_patch_keeps_or_tightens_properties(current, patch_schema, expected
     (schema.list(schema.int).len(3), patch.list.len(4)),
     (schema.list([schema.int, schema.str]), patch.list.len(1)),
 ])
-def test_list_patch_widens_error(current, patch_schema):
+def test_list_patch_widens_error(current: Any, patch_schema: Any):
     with raises((DeclarationError, RefinementError)):
         refine(current, patch_schema)
 

@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -37,7 +38,7 @@ UUID_VALUE = UUID("00000000-0000-4000-8000-000000000001")
     (schema.int, schema.any(schema.int(1), schema.int(2))),
     (schema.alias("UserId", schema.int.min(1)), schema.int.min(10)),
 ])
-def test_refine_returns_schema(base, narrow):
+def test_refine_returns_schema(base: Any, narrow: Any):
     assert isinstance(refine(base, narrow), Schema)
 
 
@@ -47,5 +48,5 @@ def test_refine_returns_schema(base, narrow):
     (schema.list(schema.int), [1, 2, 3]),
     (schema.dict({"id": schema.int}), {"id": 1}),
 ])
-def test_refine_data_returns_schema(base, value):
+def test_refine_data_returns_schema(base: Any, value: Any):
     assert isinstance(refine(base, value), Schema)

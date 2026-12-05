@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from d42 import schema, validate
 from d42.declaration.errors import DeclarationError
@@ -58,7 +60,7 @@ from d42_refine import RefinementError, patch, refine
         schema.str.regex("^a+$"),
     ),
 ])
-def test_str_patch_narrows(current, patch_schema, expected):
+def test_str_patch_narrows(current: Any, patch_schema: Any, expected: Any):
     assert refine(current, patch_schema) == expected
 
 
@@ -75,7 +77,7 @@ def test_str_patch_narrows(current, patch_schema, expected):
     (schema.str.contains("abc"), patch.str.contains("bc")),
     (schema.str.regex("^a+$"), patch.str.regex("^a{1,2}$")),
 ])
-def test_str_patch_widens_error(current, patch_schema):
+def test_str_patch_widens_error(current: Any, patch_schema: Any):
     with raises(RefinementError):
         refine(current, patch_schema)
 
@@ -88,7 +90,7 @@ def test_str_patch_widens_error(current, patch_schema):
     (schema.str, patch.str.contains("abc").max_len(2)),
     (schema.str, patch.str.alphabet("ab").contains("abc")),
 ])
-def test_str_patch_cross_property_contradiction_error(current, patch_schema):
+def test_str_patch_cross_property_contradiction_error(current: Any, patch_schema: Any):
     with raises(RefinementError):
         refine(current, patch_schema)
 
@@ -200,7 +202,7 @@ def test_str_patch_empty_alphabet_with_zero_length():
         schema.bytes.len(2, 4),
     ),
 ])
-def test_bytes_patch_narrows(current, patch_schema, expected):
+def test_bytes_patch_narrows(current: Any, patch_schema: Any, expected: Any):
     assert refine(current, patch_schema) == expected
 
 
@@ -210,7 +212,7 @@ def test_bytes_patch_narrows(current, patch_schema, expected):
     (schema.bytes.len(1, 5), patch.bytes.len(4, 2)),
     (schema.bytes(b"abc"), patch.bytes(b"abcd")),
 ])
-def test_bytes_patch_widens_error(current, patch_schema):
+def test_bytes_patch_widens_error(current: Any, patch_schema: Any):
     with raises(RefinementError):
         refine(current, patch_schema)
 

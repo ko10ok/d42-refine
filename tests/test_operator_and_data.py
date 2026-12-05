@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -30,7 +31,7 @@ from d42_refine import (
     (schema.list(schema.int), [1, 2, 3]),
     (schema.dict({"id": schema.int}), {"id": 1}),
 ])
-def test_data_refinement_is_substitution(sch, value):
+def test_data_refinement_is_substitution(sch: Any, value: Any):
     with given:
         expected = substitute(sch, value)
 

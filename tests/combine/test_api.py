@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from d42 import schema
 from pytest import raises
@@ -60,7 +62,7 @@ def test_combine_rejects_as_is():
 
 
 @pytest.mark.parametrize("condition", [42, "value", {}, [], None])
-def test_combine_rejects_plain_data(condition):
+def test_combine_rejects_plain_data(condition: Any):
     with raises(TypeError, match="schema or patch"):
         refine.combine(condition)
 

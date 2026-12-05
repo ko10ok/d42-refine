@@ -93,4 +93,4 @@ def test_combine_base_accepts_a_patch():
 
 
 def test_combine_base_accepts_data():
-    assert refine(_base(), 5) == 5  # noqa: CS004
+    assert refine(_base(), 5) == 5

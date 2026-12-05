@@ -1,4 +1,4 @@
-from typing import Iterator
+from typing import Any, Iterator
 
 import pytest
 from d42 import schema, substitute, validate
@@ -24,7 +24,7 @@ def schema_operator() -> Iterator[None]:
         disable_schema_substitution()
 
 
-def test_operator_combine(schema_operator):
+def test_operator_combine(schema_operator: Any):
     result = schema.str % refine.combine(
         schema.str.len(3),
         schema.str.contains("a"),
@@ -33,7 +33,7 @@ def test_operator_combine(schema_operator):
     assert isinstance(result, CombineSchema)
 
 
-def test_operator_and_refine_combine_are_equivalent(schema_operator):
+def test_operator_and_refine_combine_are_equivalent(schema_operator: Any):
     conditions = (schema.str.len(3), schema.str.contains("a"))
 
     via_operator = schema.str % refine.combine(*conditions)
@@ -206,7 +206,7 @@ def test_refine_requires_narrow_argument():
         refine(schema.int)
 
 
-def test_operator_patch_on_combine(schema_operator):
+def test_operator_patch_on_combine(schema_operator: Any):
     combination = refine(schema.int, refine.combine(
         schema.int.min(1),
         schema.int.max(10),

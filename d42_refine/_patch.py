@@ -176,11 +176,14 @@ def _strip_nested_patches(schema: GenericSchema) -> GenericSchema:
     if isinstance(schema, ListSchema):
         elements = schema.props.elements
         if elements is not Nil:
-            cleaned_elements = [
-                _strip_nested_patches(element.schema)
-                if isinstance(element, Patch) else element
-                for element in elements
-            ]
+            cleaned_elements = []
+            for element in elements:
+                if isinstance(element, Patch):
+                    cleaned_elements.append(
+                        _strip_nested_patches(element.schema)
+                    )
+                else:
+                    cleaned_elements.append(element)
             return schema.__class__(schema.props.update(elements=cleaned_elements))
         return schema
 

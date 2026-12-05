@@ -46,6 +46,10 @@ lint: check-types check-style check-imports
 .PHONY: all
 all: install lint test
 
+.PHONY: lint-in-docker
+lint-in-docker:
+	docker run -v `pwd`:/tmp/app -w /tmp/app python:$(or $(PYTHON_VERSION),3.12) make install lint
+
 .PHONY: test-in-docker
 test-in-docker:
 	docker run -v `pwd`:/tmp/app -w /tmp/app python:$(or $(PYTHON_VERSION),3.12) make install test

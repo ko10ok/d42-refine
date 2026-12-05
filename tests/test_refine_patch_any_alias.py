@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Any
 
 import pytest
 from d42 import schema
@@ -34,7 +35,7 @@ from d42_refine import RefinementError, complete, patch, refine
         schema.any(schema.int.min(1), schema.int.max(5)),
     ),
 ])
-def test_any_patch_narrows(current, patch_schema, expected):
+def test_any_patch_narrows(current: Any, patch_schema: Any, expected: Any):
     assert refine(current, patch_schema) == expected
 
 
@@ -43,7 +44,7 @@ def test_any_patch_narrows(current, patch_schema, expected):
     (schema.any(schema.int, schema.str), patch.any(patch.float)),
     (schema.any(schema.int, schema.str), patch.any(patch.none)),
 ])
-def test_any_patch_no_matching_branch_error(current, patch_schema):
+def test_any_patch_no_matching_branch_error(current: Any, patch_schema: Any):
     with raises(RefinementError):
         refine(current, patch_schema)
 
@@ -116,7 +117,7 @@ def test_alias_patch_inside_any_preserves_alias_name():
     (schema.bool, patch.int),
     (schema.int, patch.bool),
 ])
-def test_patch_does_not_mix_special_types(current, patch_schema):
+def test_patch_does_not_mix_special_types(current: Any, patch_schema: Any):
     with raises(RefinementError):
         refine(current, patch_schema)
 
