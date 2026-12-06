@@ -69,3 +69,75 @@ class BoxSchema(Schema[BoxProps]):
 ```python
 refine(current_box, patch.custom(BoxSchema(BoxProps({"min": 5}))))
 ```
+
+## Using a custom type without d42-refine support
+
+Suppose `custom(1)` comes from a library and implements no d42-refine hooks.
+This is what callers can rely on.
+
+### Equal schemas
+
+Same class and props — no-op:
+
+```python
+refine(custom(1), custom(1))  # custom(1)
+```
+
+### Nested schemas
+
+Equal nested leaves work; narrowing them does not:
+
+```python
+refine(schema.dict({"x": custom(1)}), schema.dict({"x": custom(1)}))
+# schema.dict({"x": custom(1)})
+
+refine(schema.dict({"x": custom(1)}), schema.dict({"x": custom(2)}))
+# RefinementError: $['x']: ...
+```
+
+### `any`
+
+`schema.any` on either side accepts the custom schema:
+
+```python
+refine(schema.any, custom(1))             # custom(1)
+refine(custom(1), schema.any(custom(1)))  # custom(1)
+```
+
+### Different props
+
+`RefinementError`, even if the type overrides `__accept__`:
+
+```python
+refine(custom(1), custom(2))  # RefinementError: $: ...
+```
+
+### Raw data
+
+Data is applied through d42 substitution. Without substitution visitors for the
+custom type it raises `SubstitutionError`:
+
+```python
+refine(custom(1), 5)  # SubstitutionError
+```
+
+If you need narrowing, the type has to implement `__d42_refine__`.
+
+## Which hook wins
+
+When both schemas provide hooks, the base wins:
+
+1. `any` narrow dispatch
+2. `base.__d42_refine__`
+3. equal schema short-circuit
+4. `narrow.__d42_refine_base__`
+5. default visitor
+
+So an existing custom type keeps its behavior even if the narrow schema also
+defines a hook.
+
+```python
+refine(BaseSchema(), NarrowSchema())
+# BaseSchema.__d42_refine__ runs
+# NarrowSchema.__d42_refine_base__ is skipped
+```

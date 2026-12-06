@@ -234,7 +234,8 @@ refine(
   patches.
 - [Combining conditions](docs/combine.md) — independent conditions, validation
   output, and patches inside combinations.
-- [Custom types](docs/custom-types.md) — `__d42_refine__` and custom patches.
+- [Custom types](docs/custom-types.md) — hooks, hook precedence, and behavior
+  without hooks.
 - [Advanced usage](docs/advanced.md) — boolean checks with `is_refinement`.
 
 ## Development

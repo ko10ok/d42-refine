@@ -198,6 +198,12 @@ refine(schema.str.regex(r"^[a-z]+$"), schema.str.regex(r"^[0-9]+$"))
 # RefinementError
 ```
 
+### Custom types
+
+Containment is not provable for a custom schema without hooks. Equal schemas
+work; different props need `__d42_refine__`. See
+[Using a custom type without support](custom-types.md#using-a-custom-type-without-d42-refine-support).
+
 To combine independent conditions that do not collapse into one schema, see
 [Combining conditions](combine.md). For boolean compatibility checks, see
 [Advanced usage](advanced.md).
