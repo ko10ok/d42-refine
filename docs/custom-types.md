@@ -163,12 +163,18 @@ refine(custom(1), custom(2))  # RefinementError: $: ...
 
 ### Raw data
 
-Data is applied through d42 substitution. Without substitution visitors for the
-custom type it raises `SubstitutionError`:
+Data is handled by ordinary d42 substitution, not by refinement:
 
 ```python
-refine(custom(1), 5)  # SubstitutionError
+refine(custom(1), 5)  # same as substitute(custom(1), 5)
 ```
+
+So the result depends on the type's d42 support:
+
+- with `__d42_substitute__` or a substitution visitor — it works like normal
+  d42 substitution;
+- without them — d42 raises `NotImplementedError` or `AttributeError`.
+  This is a d42 substitution limitation, not `RefinementError`.
 
 If you need narrowing, the type has to implement `__d42_refine__`.
 
