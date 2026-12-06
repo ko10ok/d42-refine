@@ -111,7 +111,8 @@ def is_required_marker(value: Any) -> bool:
     return value is _REQUIRED
 
 
-def _build_dict_patch(keys: Dict[Any, Any]) -> DictSchema:
+def _build_dict_patch(keys: Dict[Any, Any],
+                      schema_type: Any = DictSchema) -> DictSchema:
     real_keys: Dict[Any, Any] = {}
 
     for key, value in keys.items():
@@ -157,7 +158,7 @@ def _build_dict_patch(keys: Dict[Any, Any]) -> DictSchema:
 
         real_keys[real_key] = (value, isinstance(key, optional))
 
-    return DictSchema(DictProps().update(keys=real_keys))
+    return cast(DictSchema, schema_type(DictProps().update(keys=real_keys)))
 
 
 def _strip_nested_patches(schema: GenericSchema) -> GenericSchema:
@@ -225,7 +226,7 @@ class Patch:
         result: Any
 
         if isinstance(target, DictSchema) and len(args) == 1 and isinstance(args[0], dict):
-            result = _build_dict_patch(args[0])
+            result = _build_dict_patch(args[0], target.__class__)
         elif isinstance(target, ListSchema) and len(args) == 1:
             value = args[0]
             if isinstance(value, list):
@@ -279,6 +280,25 @@ class Patch:
         return f"patch({self.schema!r})"
 
 
+_EXP_PATCH_MODULES = {
+    "numeric": "district42_exp_types.numeric",
+    "sdict": "district42_exp_types.sdict",
+    "unordered": "district42_exp_types.unordered",
+}
+
+
+def _registered_patch(name: str) -> Patch:
+    try:
+        ext_schema = getattr(schema, name)
+    except AttributeError:
+        module = _EXP_PATCH_MODULES[name]
+        raise PatchConstructionError(
+            f"patch.{name} is unavailable: {module} is not imported/registered. "
+            f"Import {module} first, or use patch.custom(schema.{name})."
+        ) from None
+    return Patch(ext_schema)
+
+
 class _PatchNamespace:
     int = Patch(schema.int)
     float = Patch(schema.float)
@@ -292,6 +312,18 @@ class _PatchNamespace:
     list = Patch(schema.list)
     dict = Patch(schema.dict)
     any = Patch(schema.any)
+
+    @property
+    def numeric(self) -> Patch:
+        return _registered_patch("numeric")
+
+    @property
+    def sdict(self) -> Patch:
+        return _registered_patch("sdict")
+
+    @property
+    def unordered(self) -> Patch:
+        return _registered_patch("unordered")
 
     as_is = _AS_IS
     absent = _ABSENT

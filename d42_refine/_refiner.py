@@ -31,6 +31,7 @@ from th import PathHolder
 
 from ._combine import CombineSchema, refine_combine_base, resolve_combine
 from ._errors import RefinementError, make_refinement_error
+from ._exp_types import ensure_for
 from ._patch import Patch, is_all_keys, is_as_is
 
 __all__ = ("Refiner", "is_refinement", "refine",)
@@ -147,6 +148,10 @@ class Refiner:
         if not isinstance(base, Schema):
             raise TypeError(f"{base!r} is not a schema")
 
+        ensure_for(base)
+        if isinstance(narrow, Schema):
+            ensure_for(narrow)
+
         if isinstance(base, CombineSchema):
             return refine_combine_base(self, base, narrow, path)
 
@@ -209,6 +214,7 @@ class Refiner:
     def _apply_data(self, base: GenericSchema, narrow: Any,
                     path: PathHolder) -> GenericSchema:
         """Apply raw data, refining schema leaves at every nesting level."""
+        ensure_for(base)
         if not isinstance(narrow, (Schema, Patch, CombineSchema)):
             prepare_data = getattr(base, "__d42_prepare_data__", None)
             if prepare_data is not None:

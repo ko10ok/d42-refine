@@ -24,6 +24,7 @@ classifiers = [
 ]
 dependencies = [
     "d42>=2.4,<3.0",
+    "district42-exp-types==1.0.1",
     "niltype>=0.3,<2.0",
     "th>=0.3,<1.0",
 ]

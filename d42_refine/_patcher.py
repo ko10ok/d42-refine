@@ -25,6 +25,7 @@ from th import PathHolder
 
 from ._combine import CombineSchema, _ensure_resolved, make_combine, resolve_combine
 from ._errors import RefinementError, make_refinement_error
+from ._exp_types import ensure_for
 from ._patch import Patch, is_absent_marker, is_all_keys, is_as_is, is_required_marker
 from ._refiner import (
     _child,
@@ -106,6 +107,10 @@ class Patcher:
 
         if isinstance(patch, Patch):
             patch = patch.schema
+
+        ensure_for(current)
+        if isinstance(patch, Schema):
+            ensure_for(patch)
 
         if is_as_is(patch):
             return current

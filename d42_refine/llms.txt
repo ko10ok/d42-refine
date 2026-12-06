@@ -155,6 +155,23 @@ refine(schema.int, 5)  # schema.int(5)
 - Patches can not widen; widening raises `RefinementError`.
 - A no-op patch is allowed and returns the current schema unchanged.
 
+## district42-exp-types
+
+`numeric`, `sdict`, and `unordered` are supported. Import the family
+module to register it with d42 before using `schema.<name>`:
+
+```python
+import district42_exp_types.numeric  # noqa: F401
+from d42 import schema
+from d42_refine import refine
+
+refine(schema.numeric.min(1), schema.numeric.min(5))
+```
+
+`patch.numeric`, `patch.sdict`, and `patch.unordered` raise
+`PatchConstructionError` until the matching module is imported; this avoids
+surprising auto-imports. See `docs/exp-types.md`.
+
 ## Custom type
 
 ```python
