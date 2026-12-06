@@ -50,6 +50,15 @@ def _unwrap_alias(schema: GenericSchema) -> GenericSchema:
     return schema
 
 
+def _is_missing_visitor_error(exception: AttributeError, refiner: "Refiner") -> bool:
+    """Return True for AttributeError raised by a visitor lookup on ``refiner``."""
+    name = getattr(exception, "name", None)
+    obj = getattr(exception, "obj", None)
+    if isinstance(name, str) and name.startswith("visit_"):
+        return obj is None or obj is refiner
+    return "object has no attribute 'visit_" in str(exception)
+
+
 def _is_any_schema(schema: GenericSchema) -> bool:
     return isinstance(schema, AnySchema) and (schema.props.types is Nil)
 
@@ -162,7 +171,23 @@ class Refiner:
         if refine_method is not None:
             return cast(GenericSchema, refine_method(self, narrow=narrow, path=path))
 
-        return cast(GenericSchema, base.__accept__(cast(Any, self), narrow=narrow, path=path))
+        if (not isinstance(base, AnySchema) and type(base) is type(narrow)
+                and base.props == narrow.props):
+            return base.__class__(narrow.props)
+
+        refine_base = getattr(narrow, "__d42_refine_base__", None)
+        if refine_base is not None:
+            return cast(GenericSchema, refine_base(self, base=base, path=path))
+
+        try:
+            return cast(
+                GenericSchema,
+                base.__accept__(cast(Any, self), narrow=narrow, path=path),
+            )
+        except AttributeError as exception:
+            if not _is_missing_visitor_error(exception, self):
+                raise
+            return self.visit(base, narrow=narrow, path=path)
 
     def _apply_value(self, base: GenericSchema, narrow: Any,
                      path: PathHolder) -> GenericSchema:
@@ -184,6 +209,11 @@ class Refiner:
     def _apply_data(self, base: GenericSchema, narrow: Any,
                     path: PathHolder) -> GenericSchema:
         """Apply raw data, refining schema leaves at every nesting level."""
+        if not isinstance(narrow, (Schema, Patch, CombineSchema)):
+            prepare_data = getattr(base, "__d42_prepare_data__", None)
+            if prepare_data is not None:
+                narrow = prepare_data(narrow)
+
         if isinstance(base, GenericTypeAliasSchema):
             return cast(GenericSchema, substitute(base, narrow))
 

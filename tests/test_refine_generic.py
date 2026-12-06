@@ -4,7 +4,7 @@ import pytest
 from baby_steps import given, then, when
 from d42 import schema
 from d42.declaration import Props, Schema
-from d42.declaration.types import DictProps, DictSchema, ListProps, ListSchema
+from d42.declaration.types import DictSchema, ListProps, ListSchema
 from niltype import Nil, Nilable
 from pytest import raises
 from th import PathHolder
@@ -370,14 +370,14 @@ def test_custom_prepare_data_hook_is_used():
                 calls.append(data)
                 return {"value": data}
 
-        base = WrappedDictSchema(DictProps().update(keys={"value": schema.int}))
+        base = WrappedDictSchema(schema.dict({"value": schema.int}).props)
 
     with when:
         res = refine(base, 5)
 
     with then:
         assert calls == [5]
-        assert res == WrappedDictSchema(DictProps().update(keys={"value": schema.int(5)}))
+        assert res == WrappedDictSchema(schema.dict({"value": schema.int(5)}).props)
 
 
 def test_custom_prepare_data_hook_is_not_called_for_schema():
@@ -389,7 +389,7 @@ def test_custom_prepare_data_hook_is_not_called_for_schema():
                 calls.append(data)
                 return data
 
-        base = WrappedDictSchema(DictProps().update(keys={}))
+        base = WrappedDictSchema(schema.dict({}).props)
 
     with when:
         refine(base, schema.dict({}))
@@ -404,7 +404,7 @@ def test_custom_prepare_data_hook_nested():
             def __d42_prepare_data__(self, data: Any) -> Any:
                 return {"value": data}
 
-        wrapped = WrappedDictSchema(DictProps().update(keys={"value": schema.int}))
+        wrapped = WrappedDictSchema(schema.dict({"value": schema.int}).props)
         base = schema.dict({"outer": wrapped})
 
     with when:
@@ -412,7 +412,7 @@ def test_custom_prepare_data_hook_nested():
 
     with then:
         assert res == schema.dict({
-            "outer": WrappedDictSchema(DictProps().update(keys={"value": schema.int(5)})),
+            "outer": WrappedDictSchema(schema.dict({"value": schema.int(5)}).props),
         })
 
 

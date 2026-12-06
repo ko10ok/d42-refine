@@ -198,3 +198,16 @@ class BoxSchema(Schema[BoxProps]):
 `__d42_patch_props__` returns merged props. `__d42_validate_props__` runs after
 merging. Both may raise `RefinementError`, which is annotated with the path.
 Without `__d42_patch_props__`, only an identical custom patch is accepted.
+
+`__d42_patch__` is a full replacement hook and runs before
+`__d42_patch_props__`. It receives `(patcher, patch, path)` and returns a schema.
+
+Other optional hooks:
+
+- `__d42_refine_base__` on the narrow schema runs when the base has no
+  `__d42_refine__` and the schemas are not equal. A base hook still wins.
+- `__d42_prepare_data__` transforms raw data before dict/list/schema dispatch;
+  it is not called for schemas or patches.
+
+Generic behavior: equal custom schemas are a no-op; unknown `visit_*` visitors
+raise `RefinementError` instead of leaking `AttributeError`.

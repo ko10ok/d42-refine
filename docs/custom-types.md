@@ -39,8 +39,26 @@ Rules:
 - Return a new schema; do not mutate the current one.
 - Recurse through `refiner` so nested paths and errors stay consistent.
 - The hook works inside `dict`, `list`, and `any`.
-- Without the hook, equal schemas are a no-op and different classes raise
-  `RefinementError`.
+- Without the hook, equal schemas are a no-op and different props or classes
+  raise `RefinementError`.
+
+## Narrow-side hook
+
+Implement `__d42_refine_base__` when a narrow schema must refine a base that
+does not know it, for example a non-`ListSchema` type against `schema.list`:
+
+```python
+class ListLikeSchema(Schema[Props]):
+    def __d42_refine_base__(self, refiner, *, base, path):
+        if not isinstance(base, ListSchema):
+            raise make_refinement_error(path, "ListLikeSchema needs a list base")
+        return schema.list([schema.int.min(1)])
+```
+
+- Called only when `base` has no `__d42_refine__` and is not equal to the
+  narrow schema.
+- Return the refined schema; recurse through `refiner`.
+- If `base` defines `__d42_refine__` too, the base hook wins.
 
 ## Custom patches
 
@@ -69,6 +87,37 @@ class BoxSchema(Schema[BoxProps]):
 ```python
 refine(current_box, patch.custom(BoxSchema(BoxProps({"min": 5}))))
 ```
+
+### Full patch hook
+
+`__d42_patch__` replaces the props merge entirely. Use it when merging props is
+not enough:
+
+```python
+class BoxSchema(Schema[BoxProps]):
+    def __d42_patch__(self, patcher, patch, path):
+        if not isinstance(patch, BoxSchema):
+            raise make_refinement_error(path, "BoxSchema can not be patched")
+        return BoxSchema(self.props.update(...))
+```
+
+- Called before `__d42_patch_props__`.
+- Must return a schema; the result is then refined against the base.
+- Keep `path` in errors.
+
+## Raw data hook
+
+`__d42_prepare_data__` transforms raw data before the usual dict/list/schema
+dispatch. It is useful for custom dict-like types with dotted keys:
+
+```python
+class SDictSchema(DictSchema):
+    def __d42_prepare_data__(self, data):
+        return rollout(data)
+```
+
+- Called only for raw data, never for a `Schema` or `Patch`.
+- Return the value that normal dispatch should see.
 
 ## Using a custom type without d42-refine support
 

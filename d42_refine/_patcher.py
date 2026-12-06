@@ -133,6 +133,14 @@ class Patcher:
 
             return resolve_combine(_refiner, current, patch, path)
 
+        schema_patch_hook = getattr(current, "__d42_patch__", None)
+        if schema_patch_hook is not None:
+            completed = schema_patch_hook(self, patch, path)
+            if not isinstance(completed, Schema):
+                raise TypeError(f"{completed!r} did not return a schema")
+            setattr(completed, "_d42_patch_completed", True)
+            return completed
+
         patch_hook = getattr(current, "__d42_patch_props__", None)
         if patch_hook is not None:
             try:

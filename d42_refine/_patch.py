@@ -299,6 +299,8 @@ class _PatchNamespace:
 
     @staticmethod
     def custom(schema_: GenericSchema) -> Patch:
+        if isinstance(schema_, Patch):
+            return schema_
         if not isinstance(schema_, Schema):
             raise PatchConstructionError(f"{schema_!r} is not a schema")
         return Patch(schema_)
