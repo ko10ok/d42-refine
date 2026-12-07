@@ -1,26 +1,27 @@
 PROJECT_NAME=d42_refine
 VERSION ?= $(shell cat $(PROJECT_NAME)/version)
 PYTHON ?= python3
+PIP ?= $(PYTHON) -m pip
 COV_FAIL_UNDER ?= 95
 
 .PHONY: install
 install:
-	pip3 install --quiet --upgrade pip
-	pip3 install --quiet -e ".[dev]"
+	$(PIP) install --quiet --upgrade pip
+	$(PIP) install --quiet -e ".[dev]"
 
 .PHONY: build
 build:
-	pip3 install --quiet --upgrade pip
-	pip3 install --quiet --upgrade build setuptools wheel twine
-	python3 -m build
+	$(PIP) install --quiet --upgrade pip
+	$(PIP) install --quiet --upgrade build setuptools wheel twine
+	$(PYTHON) -m build
 
 .PHONY: publish
 publish:
-	twine upload dist/*
+	$(PYTHON) -m twine upload dist/*
 
 .PHONY: test
 test:
-	python3 -m pytest
+	$(PYTHON) -m pytest
 
 .PHONY: coverage
 coverage:
@@ -31,19 +32,19 @@ check-coverage: coverage
 
 .PHONY: check-types
 check-types:
-	python3 -m mypy ${PROJECT_NAME} --strict
+	$(PYTHON) -m mypy ${PROJECT_NAME} --strict
 
 .PHONY: check-imports
 check-imports:
-	python3 -m isort ${PROJECT_NAME} tests --check-only
+	$(PYTHON) -m isort ${PROJECT_NAME} tests --check-only
 
 .PHONY: sort-imports
 sort-imports:
-	python3 -m isort ${PROJECT_NAME} tests
+	$(PYTHON) -m isort ${PROJECT_NAME} tests
 
 .PHONY: check-style
 check-style:
-	python3 -m flake8 ${PROJECT_NAME} tests
+	$(PYTHON) -m flake8 ${PROJECT_NAME} tests
 
 .PHONY: lint
 lint: check-types check-style check-imports

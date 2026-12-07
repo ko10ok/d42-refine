@@ -57,3 +57,15 @@ def test_unknown_schema_different_types_error():
 def test_unknown_schema_and_known_schema_do_not_mix(base: Any, narrow: Any):
     with raises(RefinementError):
         refine(base, narrow)
+
+
+def test_unknown_refine_does_not_mutate_inputs():
+    base = unknown(1)
+    narrow = unknown(1)
+
+    res = refine(base, narrow)
+
+    assert base == unknown(1)
+    assert narrow == unknown(1)
+
+    assert res == narrow

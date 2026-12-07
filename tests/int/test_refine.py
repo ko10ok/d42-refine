@@ -73,3 +73,15 @@ def test_int_empty_range_error():
 
     with when, raises(RefinementError, match="range is empty"):
         refine(base, narrow)
+
+
+def test_int_refine_does_not_mutate_inputs():
+    base = schema.int.min(1).max(10)
+    narrow = schema.int.min(3).max(8)
+
+    res = refine(base, narrow)
+
+    assert base == schema.int.min(1).max(10)
+    assert narrow == schema.int.min(3).max(8)
+
+    assert res == schema.int.min(3).max(8)

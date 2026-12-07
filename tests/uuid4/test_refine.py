@@ -17,3 +17,16 @@ def test_uuid4_refinement():
 
     with then:
         assert res == schema.uuid4(value)
+
+
+def test_uuid4_refine_does_not_mutate_inputs():
+    value = uuid4()
+    base = schema.uuid4
+    narrow = schema.uuid4(value)
+
+    res = refine(base, narrow)
+
+    assert base == schema.uuid4
+    assert narrow == schema.uuid4(value)
+
+    assert res == schema.uuid4(value)

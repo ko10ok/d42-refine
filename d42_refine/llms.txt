@@ -26,7 +26,6 @@ from d42_refine import (
     RefinementError,
     Refiner,
     combine,
-    complete,
     disable_schema_substitution,
     enable_schema_substitution,
     is_enabled,
@@ -51,7 +50,6 @@ from d42_refine import (
   `patch.none`, `patch.date`, `patch.datetime`, `patch.uuid4`, `patch.list`,
   `patch.dict`, `patch.any` — partial schemas. `patch.custom(schema_instance)`
   patches a custom schema.
-- `complete(current, patch) -> Schema` — completion step without refinement.
 - `patch.as_is` — reuse the current schema. Use it as a list position or a
   length bound. In `schema.dict`, `**patch.as_is` keeps every base key and
   `**patch.as_is("a", "b")` keeps named keys. It is not valid inside
@@ -124,7 +122,7 @@ refine(schema.int, 5)  # schema.int(5)
   substituted, but schema leaves are refined at every level.
 - `combine`: every condition is resolved independently against the base. Schema
   conditions are complete and must not widen on their own; patch conditions are
-  completed first (`complete` + strict refine). Validation checks all conditions and
+  completed first and then strictly refined. Validation checks all conditions and
   aggregates errors with `Schema N:` numbering; `$[i]` marks the failing
   condition during resolution. Substitution and patches apply to every
   member. Refining a resolved combination with a same-kind schema adds a

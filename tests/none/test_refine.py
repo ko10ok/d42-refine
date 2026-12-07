@@ -13,3 +13,15 @@ def test_none_refinement():
 
     with then:
         assert res == schema.none
+
+
+def test_none_refine_does_not_mutate_inputs():
+    base = schema.none
+    narrow = schema.none
+
+    res = refine(base, narrow)
+
+    assert base == schema.none
+    assert narrow == schema.none
+
+    assert res == schema.none

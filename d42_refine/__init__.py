@@ -12,7 +12,6 @@ from ._errors import (
 )
 from ._operator import disable_schema_substitution, enable_schema_substitution, is_enabled
 from ._patch import Patch, patch
-from ._patcher import complete
 from ._refiner import Refiner, is_refinement, refine
 
 setattr(refine, "combine", combine)
@@ -27,7 +26,6 @@ __all__ = (
     "Refiner",
     "RefinementError",
     "combine",
-    "complete",
     "disable_schema_substitution",
     "enable_schema_substitution",
     "is_enabled",

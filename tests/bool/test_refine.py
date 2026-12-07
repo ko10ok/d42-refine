@@ -22,3 +22,15 @@ def test_bool_fixed_value_requires_narrow_value():
 
     with when, raises(RefinementError):
         refine(base, schema.bool)
+
+
+def test_bool_refine_does_not_mutate_inputs():
+    base = schema.bool
+    narrow = schema.bool(True)
+
+    res = refine(base, narrow)
+
+    assert base == schema.bool
+    assert narrow == schema.bool(True)
+
+    assert res == schema.bool(True)

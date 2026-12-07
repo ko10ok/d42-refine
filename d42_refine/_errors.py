@@ -30,7 +30,7 @@ class CombineConstructionError(CombineError, ValueError, TypeError):
 
 
 class CombineApplicationError(CombineError, TypeError):
-    """Raised when an unresolved combination is used outside refine/complete."""
+    """Raised when an unresolved combination is used outside refine."""
 
 
 def format_path(path: PathHolder) -> str:

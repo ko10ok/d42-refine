@@ -319,3 +319,15 @@ def test_list_body_narrow_without_base_sequence_error(base: Any, narrow: Any):
 
     with when, raises(RefinementError, match="does not contain the base element sequence"):
         refine(base, narrow)
+
+
+def test_list_refine_does_not_mutate_inputs():
+    base = schema.list([schema.int, schema.str])
+    narrow = schema.list([schema.int.min(1), schema.str.len(2)])
+
+    res = refine(base, narrow)
+
+    assert base == schema.list([schema.int, schema.str])
+    assert narrow == schema.list([schema.int.min(1), schema.str.len(2)])
+
+    assert res == schema.list([schema.int.min(1), schema.str.len(2)])

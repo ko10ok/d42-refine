@@ -5,7 +5,7 @@ from d42 import schema
 from d42.declaration.errors import DeclarationError
 from pytest import raises
 
-from d42_refine import RefinementError, complete, patch, refine
+from d42_refine import RefinementError, is_refinement, patch, refine
 
 
 @pytest.mark.parametrize(("current", "patch_schema", "expected"), [
@@ -101,7 +101,10 @@ from d42_refine import RefinementError, complete, patch, refine
     ),
 ])
 def test_list_patch_narrows(current: Any, patch_schema: Any, expected: Any):
-    assert refine(current, patch_schema) == expected
+    res = refine(current, patch_schema)
+
+    assert res == expected
+    assert is_refinement(current, res)
 
 
 @pytest.mark.parametrize(("current", "patch_schema"), [
@@ -256,17 +259,3 @@ def test_list_patch_may_append_elements_beyond_base_tail(base: Any):
     res = refine(base, patch.list([schema.int, schema.int, schema.int]))
 
     assert res == schema.list([schema.int, schema.int, schema.int])
-
-
-def test_list_complete_type_over_empty_fixed_base():
-    assert complete(schema.list([]), patch.list(schema.int)) == schema.list(schema.int)
-
-
-@pytest.mark.parametrize("base", [
-    schema.list([..., schema.int]),
-    schema.list([..., schema.int, ...]),
-])
-def test_list_complete_replaces_unmatched_tail_or_body_element(base: Any):
-    res = complete(base, patch.list([schema.str]))
-
-    assert res == schema.list([schema.str])

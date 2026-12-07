@@ -136,3 +136,15 @@ def test_str_empty_length_range_error():
 
     with when, raises(RefinementError, match="range is empty"):
         refine(base, narrow)
+
+
+def test_str_refine_does_not_mutate_inputs():
+    base = schema.str.len(1, 10)
+    narrow = schema.str.len(3, 5)
+
+    res = refine(base, narrow)
+
+    assert base == schema.str.len(1, 10)
+    assert narrow == schema.str.len(3, 5)
+
+    assert res == schema.str.len(3, 5)

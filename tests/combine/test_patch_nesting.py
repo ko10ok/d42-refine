@@ -1,11 +1,11 @@
 from d42 import schema, validate
 from pytest import raises
 
-from d42_refine import CombineSchema, RefinementError, complete, patch, refine
+from d42_refine import CombineSchema, RefinementError, patch, refine
 
 
-def test_complete_plain_base_with_combine():
-    result = complete(schema.str, refine.combine(
+def test_refine_plain_base_with_combine():
+    result = refine(schema.str, refine.combine(
         patch.str.len(3),
         patch.str.contains("a"),
     ))
@@ -15,26 +15,26 @@ def test_complete_plain_base_with_combine():
     assert validate(result, "abcd").has_errors()
 
 
-def test_complete_combine_with_patch():
+def test_refine_combine_with_patch():
     combination = refine(schema.int, refine.combine(
         schema.int.min(1),
         schema.int.max(10),
     ))
 
-    result = complete(combination, patch.int(5))
+    result = refine(combination, patch.int(5))
 
     assert isinstance(result, CombineSchema)
     assert not validate(result, 5).has_errors()
     assert validate(result, 6).has_errors()
 
 
-def test_complete_combine_with_plain_schema():
+def test_refine_combine_with_plain_schema():
     combination = refine(schema.str, refine.combine(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
 
-    result = complete(combination, schema.str.len(3))
+    result = refine(combination, schema.str.len(3))
 
     assert isinstance(result, CombineSchema)
     assert not validate(result, "abc").has_errors()
@@ -190,14 +190,14 @@ def test_patch_unresolved_combine_raises():
         refine(unresolved, patch.str.len(2))
 
 
-def test_complete_unresolved_combine_raises():
+def test_refine_unresolved_combine_raises():
     unresolved = refine.combine(
         patch.str.len(3),
         patch.str.contains("a"),
     )
 
     with raises(TypeError, match="apply"):
-        complete(unresolved, patch.str.len(2))
+        refine(unresolved, patch.str.len(2))
 
 
 def test_refine_combine_with_unresolved_patch_combine_raises():
@@ -214,21 +214,7 @@ def test_refine_combine_with_unresolved_patch_combine_raises():
         refine(current, patch_combine)
 
 
-def test_complete_combine_with_unresolved_patch_combine_raises():
-    current = refine.combine(
-        schema.str.len(3),
-        schema.str.contains("a"),
-    )
-    patch_combine = refine.combine(
-        patch.str.contains("b"),
-        patch.str.contains("c"),
-    )
-
-    with raises(TypeError, match="apply"):
-        complete(current, patch_combine)
-
-
-def test_complete_combine_with_combine_of_schemas_flattens():
+def test_refine_combine_with_combine_of_schemas_flattens():
     current = refine.combine(
         schema.str.len(3),
         schema.str.contains("a"),
@@ -238,7 +224,7 @@ def test_complete_combine_with_combine_of_schemas_flattens():
         schema.str.contains("c"),
     )
 
-    result = complete(current, patch_combine)
+    result = refine(current, patch_combine)
 
     assert isinstance(result, CombineSchema)
     assert len(result.props.types) == 4

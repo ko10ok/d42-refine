@@ -362,3 +362,15 @@ def test_dict_required_flag_from_present_marker_is_kept():
 
     with then:
         assert res == schema.dict({"a": schema.int})
+
+
+def test_dict_refine_does_not_mutate_inputs():
+    base = schema.dict
+    narrow = schema.dict({"a": schema.int})
+
+    res = refine(base, narrow)
+
+    assert base == schema.dict
+    assert narrow == schema.dict({"a": schema.int})
+
+    assert res == schema.dict({"a": schema.int})

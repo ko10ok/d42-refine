@@ -18,3 +18,17 @@ def test_type_alias_refinement():
             "id": schema.alias("UserId", schema.int.min(10)),
         })
         assert is_refinement(base, narrow)
+
+
+def test_alias_refine_does_not_mutate_inputs():
+    base = schema.dict({"id": schema.alias("UserId", schema.int.min(1))})
+    narrow = schema.dict({"id": schema.int.min(10)})
+
+    res = refine(base, narrow)
+
+    assert base == schema.dict({"id": schema.alias("UserId", schema.int.min(1))})
+    assert narrow == schema.dict({"id": schema.int.min(10)})
+
+    assert res == schema.dict({
+        "id": schema.alias("UserId", schema.int.min(10)),
+    })

@@ -216,3 +216,15 @@ def test_operator_patch_on_combine(schema_operator: Any):
 
     assert not validate(result, 5).has_errors()
     assert validate(result, 6).has_errors()
+
+
+def test_combine_refine_does_not_mutate_inputs():
+    base = schema.int
+    narrow = refine.combine(schema.int.min(1), schema.int.max(10))
+
+    res = refine(base, narrow)
+
+    assert base == schema.int
+    assert narrow == refine.combine(schema.int.min(1), schema.int.max(10))
+
+    assert isinstance(res, CombineSchema)

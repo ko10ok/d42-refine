@@ -41,3 +41,15 @@ def test_refinement_path_can_start_from_nested_field():
         refiner.refine(base, narrow, path)
 
     assert str(exception.value).startswith("$['user']['id']")
+
+
+def test_custom_refine_does_not_mutate_inputs():
+    base = EvenIntSchema()
+    narrow = EvenIntSchema()
+
+    res = refine(base, narrow)
+
+    assert base == EvenIntSchema()
+    assert narrow == EvenIntSchema()
+
+    assert res == EvenIntSchema()

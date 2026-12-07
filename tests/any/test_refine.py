@@ -71,3 +71,15 @@ def test_any_with_branches_cannot_be_refined_with_any_value_schema():
 
     with when, raises(RefinementError):
         refine(base, schema.any)
+
+
+def test_any_refine_does_not_mutate_inputs():
+    base = schema.any(schema.int, schema.str)
+    narrow = schema.int.min(1)
+
+    res = refine(base, narrow)
+
+    assert base == schema.any(schema.int, schema.str)
+    assert narrow == schema.int.min(1)
+
+    assert res == schema.int.min(1)

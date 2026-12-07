@@ -42,3 +42,15 @@ def test_bytes_fixed_value_requires_narrow_value():
 
     with when, raises(RefinementError):
         refine(base, schema.bytes)
+
+
+def test_bytes_refine_does_not_mutate_inputs():
+    base = schema.bytes.len(1, 10)
+    narrow = schema.bytes.len(3, 5)
+
+    res = refine(base, narrow)
+
+    assert base == schema.bytes.len(1, 10)
+    assert narrow == schema.bytes.len(3, 5)
+
+    assert res == schema.bytes.len(3, 5)

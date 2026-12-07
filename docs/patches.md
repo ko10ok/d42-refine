@@ -223,5 +223,3 @@ Outside `schema.dict`, use `patch.as_is` for list positions and length bounds.
 - A required dict key may not be removed or turned optional.
 - `value` and properties may coexist; contradictions and empty ranges are
   rejected when the patch is applied.
-
-To get the completed schema without refining it, see [Advanced usage](advanced.md).

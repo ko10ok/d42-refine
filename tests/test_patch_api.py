@@ -6,15 +6,7 @@ from d42.declaration.errors import DeclarationError
 from d42.substitution import substitute
 from pytest import raises
 
-from d42_refine import (
-    Patch,
-    PatchConstructionError,
-    RefinementError,
-    Refiner,
-    complete,
-    patch,
-    refine,
-)
+from d42_refine import Patch, PatchConstructionError, RefinementError, Refiner, patch, refine
 
 
 def test_patch_namespace_has_all_schema_types():
@@ -147,11 +139,13 @@ def test_patch_empty_interval_is_checked_on_refine():
         refine(schema.str, patch.str.len(5, 3))
 
 
-def test_complete_returns_an_ordinary_schema():
+def test_refine_returns_an_ordinary_schema():
     current = schema.int.min(1).max(10)
 
-    assert complete(current, patch.int.max(5)) == schema.int.min(1).max(5)
-    assert refine(current, patch.int.max(5)) == complete(current, patch.int.max(5))
+    res = refine(current, patch.int.max(5))
+
+    assert res == schema.int.min(1).max(5)
+    assert isinstance(res, Schema)
 
 
 class _Visitor:
@@ -315,43 +309,21 @@ def test_patch_alias_accepts_patch_type():
     assert isinstance(result, Patch)
 
 
-def test_complete_requires_a_schema_as_current():
-    with raises(TypeError):
-        complete(1, patch.int)
-
-
-def test_complete_with_as_is_returns_current():
-    current = schema.int.min(1)
-
-    assert complete(current, patch.as_is) == current
-
-
-def test_complete_rejects_plain_data_patch():
-    with raises(RefinementError):
-        complete(schema.int, 5)
-
-
-def test_complete_alias_patch_over_alias_current():
+def test_refine_alias_patch_over_alias_current():
     current = schema.alias("A", schema.int.min(1))
 
-    assert complete(current, patch.alias("B", schema.int.min(2))) == schema.alias(
+    assert refine(current, patch.alias("B", schema.int.min(2))) == schema.alias(
         "A", schema.int.min(2),
     )
 
 
-def test_complete_alias_patch_over_plain_current():
-    assert complete(schema.int.min(1), patch.alias("B", schema.int.min(2))) == schema.alias(
-        "B", schema.int.min(2),
-    )
+def test_refine_any_with_any_returns_current():
+    assert refine(schema.any, patch.any) == schema.any
 
 
-def test_complete_any_with_any_returns_current():
-    assert complete(schema.any, patch.any) == schema.any
-
-
-def test_complete_int_with_any_value_patch_error():
+def test_refine_int_with_any_value_patch_error():
     with raises(RefinementError):
-        complete(schema.int, patch.any)
+        refine(schema.int, patch.any)
 
 
 def test_refiner_applies_patch_directly():
@@ -360,21 +332,3 @@ def test_refiner_applies_patch_directly():
     res = refiner.refine(schema.int.min(1).max(10), patch.int.min(2))
 
     assert res == schema.int.min(2).max(10)
-
-
-def test_complete_uses_patch_hook_without_validate_hook():
-    class PatchOnlySchema(Schema[Props]):
-        def __d42_patch_props__(self, patch_props: Props) -> Props:
-            return self.props.update(value=patch_props.get("value"))
-
-        def __d42_represent__(self, representor: Any, **kwargs: Any) -> str:
-            return "patch-only"
-
-        def __accept__(self, visitor: Any, **kwargs: Any) -> Any:
-            return visitor.visit(self, **kwargs)
-
-    current = PatchOnlySchema(Props().update(value=1))
-
-    res = complete(current, PatchOnlySchema(Props().update(value=2)))
-
-    assert res.props.get("value") == 2

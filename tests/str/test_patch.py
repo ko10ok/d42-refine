@@ -5,7 +5,7 @@ from d42 import schema, validate
 from d42.declaration.errors import DeclarationError
 from pytest import raises
 
-from d42_refine import RefinementError, complete, patch, refine
+from d42_refine import RefinementError, patch, refine
 
 
 @pytest.mark.parametrize(("current", "patch_schema", "expected"), [
@@ -204,13 +204,6 @@ def test_user_agent_inherits_alphabet_when_only_length_is_patched():
     assert res == schema.str.len(1, 2).alphabet("abc")
     assert validate(res, "ab").has_errors() is False
     assert validate(res, "abd").has_errors() is True
-
-
-def test_str_patch_pattern_conflicts_with_length():
-    from d42.declaration.types import StrProps, StrSchema
-
-    with raises(RefinementError, match="pattern can not be combined"):
-        complete(schema.str, StrSchema(StrProps().update(pattern="a", len=2)))
 
 
 def test_str_patch_substring_fits_alphabet():

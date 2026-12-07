@@ -1,6 +1,6 @@
 from d42 import schema
 
-from d42_refine import complete, patch, refine
+from d42_refine import patch, refine
 
 
 def test_alias_patch_preserves_alias_name():
@@ -16,15 +16,6 @@ def test_alias_patch_argument_preserves_current_alias_name():
     current = schema.alias("UserId", schema.int.min(1).max(10))
 
     assert refine(current, patch.alias("PatchAlias", patch.int.max(5))) == schema.alias(
-        "UserId",
-        schema.int.min(1).max(5),
-    )
-
-
-def test_complete_preserves_alias_name():
-    current = schema.alias("UserId", schema.int.min(1).max(10))
-
-    assert complete(current, patch.int.max(5)) == schema.alias(
         "UserId",
         schema.int.min(1).max(5),
     )
