@@ -23,7 +23,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "d42>=2.4,<3.0",
+    "d42 @ git+https://github.com/ko10ok/d42.git@datetime-min-max",
     "district42-exp-types==1.0.1",
     "niltype>=0.3,<2.0",
     "th>=0.3,<1.0",

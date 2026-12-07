@@ -182,6 +182,19 @@ base = schema.int.min(1)
 refine(base, schema.int)  # RefinementError
 ```
 
+Datetime bounds are compared as values:
+
+```python
+from datetime import datetime
+
+base = schema.datetime.min(datetime(2024, 1, 1))
+refine(base, schema.datetime.min(datetime(2024, 2, 1)))
+# schema.datetime.min(datetime(2024, 2, 1))
+
+refine(base, schema.datetime.min(datetime(2023, 1, 1)))
+# RefinementError
+```
+
 ### Enable `%` globally
 
 Schema substitution is opt-in. To use `schema % schema` across the suite, enable
