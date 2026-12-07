@@ -176,10 +176,6 @@ class Refiner:
         if refine_method is not None:
             return cast(GenericSchema, refine_method(self, narrow=narrow, path=path))
 
-        if (not isinstance(base, AnySchema) and type(base) is type(narrow)
-                and base.props == narrow.props):
-            return base.__class__(narrow.props)
-
         refine_base = getattr(narrow, "__d42_refine_base__", None)
         if refine_base is not None:
             return cast(GenericSchema, refine_base(self, base=base, path=path))

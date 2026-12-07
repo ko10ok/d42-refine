@@ -563,3 +563,14 @@ def test_builtin_refinement_still_works(base: Any, narrow: Any, expected: Any) -
 
     with then:
         assert res == expected
+
+
+def test_opaque_refine_does_not_mutate_inputs():
+    base = OpaqueSchema(value_props(1))
+    narrow = OpaqueSchema(value_props(1))
+
+    res = refine(base, narrow)
+
+    assert base == OpaqueSchema(value_props(1))
+    assert narrow == OpaqueSchema(value_props(1))
+    assert res == OpaqueSchema(value_props(1))

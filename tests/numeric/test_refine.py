@@ -220,3 +220,19 @@ def test_numeric_data_substitution_error(value: str):
 
     with then:
         pass
+
+
+def test_numeric_rejects_non_numeric():
+    with raises(RefinementError, match="can not be refined with IntSchema"):
+        refine(schema.numeric, schema.int)
+
+
+def test_numeric_refine_does_not_mutate_inputs():
+    base = schema.numeric.min(1).max(10)
+    narrow = schema.numeric.min(3).max(8)
+
+    res = refine(base, narrow)
+
+    assert base == schema.numeric.min(1).max(10)
+    assert narrow == schema.numeric.min(3).max(8)
+    assert res == schema.numeric.min(3).max(8)

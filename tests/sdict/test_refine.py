@@ -252,3 +252,18 @@ def test_sdict_base_with_dict_narrow_returns_dict_class():
     with then:
         assert res == schema.dict({"id": schema.int.min(1)})
         assert type(res) is DictSchema
+
+
+def test_sdict_prepare_data_passthrough_for_non_dict():
+    assert SDictSchema.__d42_prepare_data__(schema.sdict({}), "x") == "x"
+
+
+def test_sdict_refine_does_not_mutate_inputs():
+    base = schema.sdict({"id": schema.int, "name": schema.str})
+    narrow = schema.sdict({"id": schema.int.min(1), "name": schema.str})
+
+    res = refine(base, narrow)
+
+    assert base == schema.sdict({"id": schema.int, "name": schema.str})
+    assert narrow == schema.sdict({"id": schema.int.min(1), "name": schema.str})
+    assert res == narrow
