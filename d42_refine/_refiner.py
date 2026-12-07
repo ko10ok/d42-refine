@@ -24,13 +24,14 @@ from d42.declaration.types import (
 )
 from d42.substitution import substitute
 from d42.substitution.errors import SubstitutionError
-from d42.utils import is_ellipsis
+from d42.utils import from_native, is_ellipsis
 from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
 
+from ._combine import CombineSchema, refine_combine_base, resolve_combine
 from ._errors import RefinementError, make_refinement_error
-from ._patch import Patch
+from ._patch import Patch, is_all_keys, is_as_is
 
 __all__ = ("Refiner", "is_refinement", "refine",)
 
@@ -137,8 +138,20 @@ class Refiner:
         if not isinstance(base, Schema):
             raise TypeError(f"{base!r} is not a schema")
 
+        if isinstance(base, CombineSchema):
+            return refine_combine_base(self, base, narrow, path)
+
+        if isinstance(narrow, CombineSchema):
+            return resolve_combine(self, base, narrow, path)
+
+        if isinstance(narrow, Patch):
+            from ._patcher import _patcher
+
+            completed = _patcher._complete(base, narrow, path)
+            return self._refine(base, completed, path)
+
         if not isinstance(narrow, Schema):
-            return cast(GenericSchema, substitute(base, narrow))
+            return self._apply_data(base, narrow, path)
 
         narrow = _unwrap_alias(narrow)
 
@@ -150,6 +163,121 @@ class Refiner:
             return cast(GenericSchema, refine_method(self, narrow=narrow, path=path))
 
         return cast(GenericSchema, base.__accept__(cast(Any, self), narrow=narrow, path=path))
+
+    def _apply_value(self, base: GenericSchema, narrow: Any,
+                     path: PathHolder) -> GenericSchema:
+        """Apply a nested value, choosing refinement or substitution by type."""
+        if isinstance(narrow, Patch):
+            from ._patcher import _patcher
+
+            completed = _patcher._complete(base, narrow, path)
+            return self._refine(base, completed, path)
+
+        if isinstance(narrow, CombineSchema):
+            return resolve_combine(self, base, narrow, path)
+
+        if isinstance(narrow, Schema):
+            return self._refine(base, narrow, path)
+
+        return self._apply_data(base, narrow, path)
+
+    def _apply_data(self, base: GenericSchema, narrow: Any,
+                    path: PathHolder) -> GenericSchema:
+        """Apply raw data, refining schema leaves at every nesting level."""
+        if isinstance(base, GenericTypeAliasSchema):
+            return cast(GenericSchema, substitute(base, narrow))
+
+        if isinstance(narrow, dict) and isinstance(base, DictSchema):
+            return self._apply_dict_data(base, narrow, path)
+
+        if isinstance(narrow, list) and isinstance(base, ListSchema):
+            return self._apply_list_data(base, narrow, path)
+
+        return cast(GenericSchema, substitute(base, narrow))
+
+    def _apply_dict_data(self, base: DictSchema, data: Dict[Any, Any],
+                         path: PathHolder) -> DictSchema:
+        source_keys = base.props.keys
+        if source_keys is Nil:
+            result: Dict[Any, Any] = {...: (..., False)}
+        else:
+            result = dict(source_keys)
+
+        has_wildcard = ... in result
+
+        for key, value in data.items():
+            if is_ellipsis(key):
+                return cast(DictSchema, substitute(base, data))
+
+            if key not in result:
+                if not has_wildcard:
+                    raise SubstitutionError(f"Unknown key {key!r}")
+                result[key] = (self._data_schema(value), False)
+                continue
+
+            base_value, base_flag = result[key]
+
+            if is_absent(value):
+                if not (is_absent(base_flag) or bool(base_flag)):
+                    raise SubstitutionError(
+                        f"Cannot use optional.absent for non-optional key {key!r}"
+                    )
+                result[key] = (base_value, optional.absent)
+                continue
+
+            if is_present(value):
+                result[key] = (base_value, False)
+                continue
+
+            if is_ellipsis(value):
+                result[key] = (base_value, False)
+                continue
+
+            result[key] = (
+                self._apply_value(base_value, value, _child(path, key)),
+                False,
+            )
+
+        return base.__class__(base.props.update(keys=result))
+
+    def _data_schema(self, value: Any) -> GenericSchema:
+        if isinstance(value, Patch):
+            return value.schema
+        if isinstance(value, Schema):
+            return value
+        return from_native(value)
+
+    def _apply_list_data(self, base: ListSchema, data: List[Any],
+                         path: PathHolder) -> ListSchema:
+        if not any(isinstance(item, (Schema, Patch)) for item in data):
+            return cast(ListSchema, substitute(base, data))
+
+        shape = _list_shape(base)
+
+        if shape.kind == "fixed":
+            if len(data) != len(shape.elements):
+                return cast(ListSchema, substitute(base, data))
+            elements = [
+                self._apply_value(base_element, value, _child(path, index))
+                for index, (base_element, value) in enumerate(
+                    zip(shape.elements, data)
+                )
+            ]
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        if shape.kind == "type":
+            base_type = cast(GenericSchema, shape.type_schema)
+            elements = [
+                self._apply_value(base_type, value, _child(path, index))
+                for index, value in enumerate(data)
+            ]
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        if shape.kind == "any":
+            elements = [self._data_schema(value) for value in data]
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        return cast(ListSchema, substitute(base, data))
 
     def visit(self, schema: GenericSchema, *,
               narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> GenericSchema:
@@ -748,10 +876,26 @@ class Refiner:
                 f"DictSchema can not be refined with {_schema_name(narrow)}",
             )
 
-        if self._dict_is_any(schema.props.keys):
+        if schema.props.keys is Nil:
+            if narrow.props.keys is Nil:
+                return cast(DictSchema, self._copy(narrow))
+
+            narrow_keys = cast(Dict[Any, Any], narrow.props.keys)
+            if any(is_all_keys(key) for key in narrow_keys):
+                filtered = {
+                    key: value
+                    for key, value in narrow_keys.items()
+                    if not is_all_keys(key)
+                }
+                if len(filtered) == 0:
+                    return cast(DictSchema, self._copy(schema))
+                narrow = narrow.__class__(narrow.props.update(keys=filtered))
+
             return cast(DictSchema, self._copy(narrow))
 
         if narrow.props.keys is Nil:
+            if self._dict_is_any(schema.props.keys):
+                return cast(DictSchema, self._copy(narrow))
             raise make_refinement_error(
                 path,
                 "DictSchema allows arbitrary keys but the base schema does not",
@@ -759,6 +903,7 @@ class Refiner:
 
         base_keys = cast(Dict[Any, Any], schema.props.keys)
         narrow_keys = cast(Dict[Any, Any], narrow.props.keys)
+        keep_all = any(is_all_keys(key) for key in narrow_keys)
 
         base_has_wildcard = ... in base_keys
         narrow_has_wildcard = ... in narrow_keys
@@ -772,10 +917,15 @@ class Refiner:
 
         for key, (base_value, base_flag) in base_keys.items():
             if is_ellipsis(key):
+                if keep_all or narrow_has_wildcard:
+                    result[key] = (base_value, base_flag)
                 continue
             base_mode = _key_mode(base_flag)
             if key in narrow_keys:
                 narrow_value, narrow_flag = narrow_keys[key]
+                if is_as_is(narrow_value):
+                    result[key] = (base_value, base_flag)
+                    continue
                 narrow_mode = _key_mode(narrow_flag)
                 mode = self._combine_key_modes(base_mode, narrow_mode, _child(path, key), key)
                 if mode == "absent":
@@ -783,6 +933,8 @@ class Refiner:
                 else:
                     refined = self._refine(base_value, narrow_value, _child(path, key))
                     result[key] = (refined, _flag_from_mode(mode))
+            elif keep_all:
+                result[key] = (base_value, base_flag)
             elif base_mode == "absent":
                 if narrow_has_wildcard:
                     raise make_refinement_error(
@@ -800,10 +952,15 @@ class Refiner:
                 )
 
         for key, (narrow_value, narrow_flag) in narrow_keys.items():
-            if is_ellipsis(key):
+            if is_ellipsis(key) or is_all_keys(key):
                 continue
             if key in base_keys:
                 continue
+            if is_as_is(narrow_value):
+                raise make_refinement_error(
+                    _child(path, key),
+                    f"key {key!r} is unknown for the base schema",
+                )
             if not base_has_wildcard:
                 raise make_refinement_error(
                     _child(path, key),
@@ -815,7 +972,7 @@ class Refiner:
             else:
                 result[key] = (narrow_value, _flag_from_mode(mode))
 
-        if base_has_wildcard and narrow_has_wildcard:
+        if base_has_wildcard and (keep_all or narrow_has_wildcard):
             result[...] = (..., False)
 
         return narrow.__class__(narrow.props.update(keys=result))
@@ -890,7 +1047,7 @@ def refine(schema: GenericSchema, narrow: Any) -> GenericSchema:
     if not isinstance(schema, Schema):
         raise TypeError(f"{schema!r} is not a schema")
 
-    if isinstance(narrow, Patch):
+    if isinstance(narrow, Patch) and not isinstance(schema, CombineSchema):
         from ._patcher import complete
 
         narrow = complete(schema, narrow)

@@ -2,11 +2,35 @@ from typing import Any
 
 from th import PathHolder
 
-__all__ = ("RefinementError", "format_path", "make_refinement_error",)
+__all__ = (
+    "CombineApplicationError",
+    "CombineConstructionError",
+    "CombineError",
+    "PatchConstructionError",
+    "RefinementError",
+    "format_path",
+    "make_refinement_error",
+)
 
 
 class RefinementError(Exception):
     """Raised when one schema can not be refined with another schema."""
+
+
+class PatchConstructionError(ValueError):
+    """Raised while a patch is being built and can not be represented."""
+
+
+class CombineError(RefinementError):
+    """Raised when a combination can not be built or applied."""
+
+
+class CombineConstructionError(CombineError, ValueError, TypeError):
+    """Raised when combine conditions are invalid before application."""
+
+
+class CombineApplicationError(CombineError, TypeError):
+    """Raised when an unresolved combination is used outside refine."""
 
 
 def format_path(path: PathHolder) -> str:

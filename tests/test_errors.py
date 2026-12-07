@@ -1,0 +1,87 @@
+from d42 import schema, validate
+from pytest import raises
+
+from d42_refine import (
+    CombineApplicationError,
+    CombineConstructionError,
+    CombineError,
+    PatchConstructionError,
+    RefinementError,
+    combine,
+    patch,
+    refine,
+)
+
+
+def test_patch_construction_error_is_separate_from_refinement_error():
+    with raises(PatchConstructionError) as exception:
+        patch.dict({"id": patch.as_is})
+
+    assert not isinstance(exception.value, RefinementError)
+
+
+def test_patch_construction_error_for_wildcard_required():
+    with raises(PatchConstructionError):
+        patch.dict({...: patch.required})
+
+
+def test_patch_application_error_is_refinement_error():
+    current = schema.dict({"id": schema.int})
+
+    with raises(RefinementError) as exception:
+        refine(current, patch.dict({"unknown": patch.str}))
+
+    assert not isinstance(exception.value, PatchConstructionError)
+
+
+def test_combine_construction_errors_are_separate():
+    with raises(CombineConstructionError):
+        combine()
+
+    with raises(CombineConstructionError):
+        combine(42)
+
+
+def test_combine_application_error_for_unresolved_combination():
+    unresolved = combine(patch.str.len(3), patch.str.contains("a"))
+
+    with raises(CombineApplicationError):
+        validate(unresolved, "abc")
+
+
+def test_combine_resolution_error_is_combine_error():
+    base = schema.str.len(5, 10)
+
+    with raises(CombineError) as exception:
+        refine(base, combine(
+            schema.str.len(7),
+            schema.str,
+        ))
+
+    assert "$[1]" in str(exception.value)
+
+
+def test_combine_base_patch_error_is_combine_error():
+    base = refine.combine(
+        schema.int.min(1),
+        schema.int.max(10),
+    )
+
+    with raises(CombineError) as exception:
+        refine(base, patch.int(11))
+
+    assert "$[1]" in str(exception.value)
+
+
+def test_refine_requires_a_schema_as_base():
+    with raises(TypeError, match="is not a schema"):
+        refine(1, schema.int)
+
+
+def test_refiner_requires_a_schema_as_base():
+    from th import PathHolder
+
+    from d42_refine import Refiner
+
+    with raises(TypeError, match="is not a schema"):
+        Refiner()._refine(1, schema.int, PathHolder())

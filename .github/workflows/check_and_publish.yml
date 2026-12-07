@@ -23,24 +23,10 @@ on:
 jobs:
   lint:
     runs-on: ubuntu-24.04
-    steps:
-    - name: Check out the repo
-      uses: actions/checkout@v7
-    - name: Set up Python
-      uses: actions/setup-python@v7
-      with:
-        python-version: "3.12"
-    - name: Install dependencies
-      run: make install
-    - name: Lint
-      run: make lint
-
-  tests:
-    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12"]
+        python-version: ["3.9", "3.10", "3.11", "3.12"]
     steps:
     - name: Check out the repo
       uses: actions/checkout@v7
@@ -49,13 +35,49 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
     - name: Install dependencies
-      run: make install
+      run: make install PYTHON=python
+    - name: Lint
+      run: make lint PYTHON=python
+
+  tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12"]
+    steps:
+    - name: Check out the repo
+      uses: actions/checkout@v7
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v7
+      with:
+        python-version: ${{ matrix.python-version }}
+    - name: Install dependencies
+      run: make install PYTHON=python
     - name: Test
-      run: make coverage
+      run: make test PYTHON=python
+
+  coverage:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12"]
+    steps:
+    - name: Check out the repo
+      uses: actions/checkout@v7
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v7
+      with:
+        python-version: ${{ matrix.python-version }}
+    - name: Install dependencies
+      run: make install PYTHON=python
+    - name: Check coverage
+      run: make check-coverage PYTHON=python
 
   publish_pypi:
     runs-on: ubuntu-24.04
-    needs: [lint, tests]
+    needs: [lint, tests, coverage]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     permissions:
       contents: read
@@ -89,7 +111,7 @@ jobs:
 
   publish_alpha_pypi:
     runs-on: ubuntu-24.04
-    needs: [lint, tests]
+    needs: [lint, tests, coverage]
     if: github.event_name == 'workflow_dispatch' && inputs.publish_alpha
     environment: manual-gate
     permissions:

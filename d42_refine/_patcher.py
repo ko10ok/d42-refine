@@ -16,16 +16,19 @@ from d42.declaration.types import (
     Schema,
     StrSchema,
     UUID4Schema,
+    optional,
 )
-from d42.utils import is_ellipsis
+from d42.utils import from_native, is_ellipsis
 from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
 
+from ._combine import CombineSchema, _ensure_resolved, make_combine, resolve_combine
 from ._errors import RefinementError, make_refinement_error
-from ._patch import Patch, is_all_keys, is_as_is
+from ._patch import Patch, is_absent_marker, is_all_keys, is_as_is, is_required_marker
 from ._refiner import (
     _child,
+    _key_mode,
     _length_interval,
     _list_interval,
     _list_shape,
@@ -122,6 +125,14 @@ class Patcher:
 
         current = _unwrap_alias(current)
 
+        if isinstance(current, CombineSchema):
+            return self._complete_combine(current, patch, path)
+
+        if isinstance(patch, CombineSchema):
+            from ._refiner import _refiner
+
+            return resolve_combine(_refiner, current, patch, path)
+
         patch_hook = getattr(current, "__d42_patch_props__", None)
         if patch_hook is not None:
             try:
@@ -174,6 +185,62 @@ class Patcher:
             path,
             f"{_schema_name(current)} can not be patched with {_schema_name(patch)}",
         )
+
+    def _complete_nested(self, current: GenericSchema, value: Any,
+                         path: PathHolder) -> GenericSchema:
+        """Complete a value nested inside a patch.
+
+        A nested ``patch.*`` is partial and inherits from ``current``. A nested
+        plain schema is complete and must narrow ``current`` on its own. Raw
+        data is applied by substitution, recursively so that schema leaves
+        inside the data are still refined.
+        """
+        if is_as_is(value):
+            return current
+
+        if isinstance(value, Patch):
+            return self._complete(current, value, path)
+
+        if isinstance(value, Schema):
+            from ._refiner import _refiner
+
+            return _refiner._refine(current, value, path)
+
+        from ._refiner import _refiner
+
+        return _refiner._apply_data(current, value, path)
+
+    def _value_schema(self, value: Any) -> GenericSchema:
+        if isinstance(value, Patch):
+            return value.schema
+        if isinstance(value, Schema):
+            return value
+        try:
+            return from_native(value)
+        except ValueError:
+            raise make_refinement_error(
+                PathHolder(),
+                f"value {value!r} can not be converted to a schema",
+            )
+
+    def _complete_combine(self, current: CombineSchema, patch: Any,
+                          path: PathHolder) -> GenericSchema:
+        from ._refiner import _refiner
+
+        _ensure_resolved(current)
+
+        if isinstance(patch, CombineSchema):
+            _ensure_resolved(patch)
+            return cast(GenericSchema, make_combine(
+                tuple(current.props.types) + tuple(patch.props.types)
+            ))
+
+        members = []
+        for index, member in enumerate(current.props.types):
+            member_path = _child(path, index)
+            completed = self._complete(member, patch, member_path)
+            members.append(_refiner._refine(member, completed, member_path))
+        return cast(GenericSchema, make_combine(members))
 
     def _complete_alias_patch(self, current: GenericSchema,
                               patch: GenericTypeAliasSchema[Any],
@@ -345,15 +412,16 @@ class Patcher:
         return {**lengths, "unique": unique}
 
     def _complete_list_type(self, current: ListSchema, base_shape: _ListShape,
-                            patch_type: GenericSchema, path: PathHolder) -> GenericSchema:
+                            patch_type: Any, path: PathHolder) -> GenericSchema:
         if base_shape.kind == "type":
-            return self._complete(cast(GenericSchema, base_shape.type_schema),
-                                  patch_type, path)
+            return self._complete_nested(
+                cast(GenericSchema, base_shape.type_schema), patch_type, path
+            )
         if base_shape.kind == "any":
-            return patch_type
+            return self._value_schema(patch_type)
         if base_shape.elements:
-            return self._complete(base_shape.elements[0], patch_type, path)
-        return patch_type
+            return self._complete_nested(base_shape.elements[0], patch_type, path)
+        return self._value_schema(patch_type)
 
     def _complete_list_elements(self, current: ListSchema, base_shape: _ListShape,
                                 patch_elements: List[Any],
@@ -365,7 +433,12 @@ class Patcher:
         patch_ellipsis = {
             index for index, element in enumerate(patch_elements) if is_ellipsis(element)
         }
-        if not patch_ellipsis.issubset(base_ellipsis):
+        body_head_patch = (
+            (base_shape.kind == "body")
+            and bool(patch_ellipsis)
+            and (patch_ellipsis == {len(patch_elements) - 1})
+        )
+        if not patch_ellipsis.issubset(base_ellipsis) and not body_head_patch:
             raise make_refinement_error(
                 path,
                 "`...` is only allowed at the same position as in the base list",
@@ -376,6 +449,11 @@ class Patcher:
         ]
         base_elems = [element for element in base_shape.elements if not is_ellipsis(element)]
         offset = self._find_list_offset(base_elems, patch_concrete, path)
+        if body_head_patch and (offset is None):
+            raise make_refinement_error(
+                path,
+                "ListSchema does not contain the base element sequence",
+            )
 
         completed: List[Any] = []
         concrete_index = 0
@@ -394,13 +472,11 @@ class Patcher:
                         _child(path, index),
                         "can not reuse a list element outside the base list",
                     )
-                completed.append(element)
+                completed.append(self._value_schema(element))
             else:
-                try:
-                    completed.append(self._complete(base_element, element,
-                                                    _child(path, index)))
-                except RefinementError as exception:
-                    raise make_refinement_error(_child(path, index), str(exception))
+                completed.append(self._complete_nested(
+                    base_element, element, _child(path, index)
+                ))
         return completed
 
     def _find_list_offset(self, base_elems: List[Any], patch_concrete: List[Any],
@@ -414,8 +490,10 @@ class Patcher:
         for offset in range(limit + 1):
             try:
                 for index, base_element in enumerate(base_elems):
-                    self._complete(base_element, patch_concrete[offset + index], path)
-            except RefinementError:
+                    self._complete_nested(
+                        base_element, patch_concrete[offset + index], path
+                    )
+            except (RefinementError, TypeError):
                 continue
             return offset
         return None
@@ -477,37 +555,144 @@ class Patcher:
         if patch.props.keys is Nil:
             return current
 
+        patch_keys = cast(Dict[Any, Any], patch.props.keys)
+
         if current.props.keys is Nil:
-            return patch
+            if not patch_keys:
+                return current
+
+            result: Dict[Any, Any] = {}
+            keep_wildcard = False
+
+            for key, (patch_value, patch_flag) in patch_keys.items():
+                if is_all_keys(key):
+                    raise make_refinement_error(
+                        path,
+                        "patch.as_is is not supported inside patch.dict",
+                    )
+
+                if is_ellipsis(key):
+                    if is_absent_marker(patch_value):
+                        continue
+                    if is_ellipsis(patch_value):
+                        keep_wildcard = True
+                        continue
+                    if is_as_is(patch_value):
+                        raise make_refinement_error(
+                            path,
+                            "patch.as_is is not supported inside patch.dict",
+                        )
+                    if is_required_marker(patch_value):
+                        raise make_refinement_error(
+                            path,
+                            "patch.required can not be used for the ... wildcard",
+                        )
+                    raise make_refinement_error(
+                        path,
+                        f"unsupported wildcard patch {patch_value!r}",
+                    )
+
+                if is_absent_marker(patch_value):
+                    result[key] = (AnySchema(), optional.absent)
+                elif is_required_marker(patch_value):
+                    result[key] = (AnySchema(), False)
+                else:
+                    result[key] = (self._value_schema(patch_value), patch_flag)
+
+            if keep_wildcard:
+                result[...] = (..., False)
+
+            return current.__class__(current.props.update(keys=result))
 
         base_keys = cast(Dict[Any, Any], current.props.keys)
-        patch_keys = cast(Dict[Any, Any], patch.props.keys)
-        result: Dict[Any, Any] = {}
-
-        if any(is_all_keys(key) for key in patch_keys):
-            for key, (value, flag) in base_keys.items():
-                if key not in patch_keys:
-                    result[key] = (value, flag)
+        base_has_wildcard = ... in base_keys
+        result = dict(base_keys)
 
         for key, (patch_value, patch_flag) in patch_keys.items():
             if is_all_keys(key):
-                continue
+                raise make_refinement_error(
+                    path,
+                    "patch.as_is is not supported inside patch.dict",
+                )
+
+            if is_ellipsis(key):
+                if is_absent_marker(patch_value):
+                    result.pop(..., None)
+                    continue
+                if is_ellipsis(patch_value):
+                    result[...] = (patch_value, False)
+                    continue
+                if is_as_is(patch_value):
+                    raise make_refinement_error(
+                        path,
+                        "patch.as_is is not supported inside patch.dict",
+                    )
+                if is_required_marker(patch_value):
+                    raise make_refinement_error(
+                        path,
+                        "patch.required can not be used for the ... wildcard",
+                    )
+                raise make_refinement_error(
+                    path,
+                    f"unsupported wildcard patch {patch_value!r}",
+                )
 
             if key in base_keys:
                 base_value, base_flag = base_keys[key]
-                if is_ellipsis(key):
-                    result[key] = (patch_value, patch_flag)
+                base_mode = _key_mode(base_flag)
+
+                if is_absent_marker(patch_value):
+                    if base_mode == "required":
+                        raise make_refinement_error(
+                            _child(path, key),
+                            f"key {key!r} is required by the base schema",
+                        )
+                    result[key] = (base_value, optional.absent)
+                    continue
+
+                if is_required_marker(patch_value):
+                    if base_mode == "absent":
+                        raise make_refinement_error(
+                            _child(path, key),
+                            f"key {key!r} is forbidden by the base schema",
+                        )
+                    result[key] = (base_value, False)
                     continue
 
                 if is_as_is(patch_value):
-                    result[key] = (base_value, base_flag)
-                    continue
+                    raise make_refinement_error(
+                        _child(path, key),
+                        "patch.as_is is not supported inside patch.dict",
+                    )
 
-                try:
-                    completed = self._complete(base_value, patch_value, _child(path, key))
-                except RefinementError as exception:
-                    raise make_refinement_error(_child(path, key), str(exception))
+                if base_mode == "absent":
+                    raise make_refinement_error(
+                        _child(path, key),
+                        f"key {key!r} is forbidden by the base schema",
+                    )
+
+                completed = self._complete_nested(
+                    base_value, patch_value, _child(path, key)
+                )
                 result[key] = (completed, patch_flag)
+                continue
+
+            if is_absent_marker(patch_value):
+                if not base_has_wildcard:
+                    raise make_refinement_error(
+                        _child(path, key),
+                        f"key {key!r} is unknown for the base schema",
+                    )
+                result[key] = (AnySchema(), optional.absent)
+                continue
+
+            if is_required_marker(patch_value):
+                if not base_has_wildcard:
+                    raise make_refinement_error(
+                        _child(path, key),
+                        f"key {key!r} is unknown for the base schema",
+                    )
+                result[key] = (AnySchema(), False)
                 continue
 
             if is_as_is(patch_value):
@@ -516,13 +701,13 @@ class Patcher:
                     f"key {key!r} is unknown for the base schema",
                 )
 
-            if (... not in base_keys) and not any(is_all_keys(k) for k in patch_keys):
+            if not base_has_wildcard:
                 raise make_refinement_error(
                     _child(path, key),
                     f"key {key!r} is unknown for the base schema",
                 )
 
-            result[key] = (patch_value, patch_flag)
+            result[key] = (self._value_schema(patch_value), patch_flag)
 
         return current.__class__(current.props.update(keys=result))
 
