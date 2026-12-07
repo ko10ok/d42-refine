@@ -69,8 +69,18 @@ def _install_numeric() -> None:
         max_ = patch_props.max if patch_props.max is not Nil else self.props.max
         return self.props.update(value=value, min=min_, max=max_)
 
+    def patch_numeric(self: Any, patcher: Any, patch: Any, path: Any) -> Any:
+        if not isinstance(patch, NumericSchema):
+            raise make_refinement_error(
+                path,
+                f"NumericSchema can not be patched with {_type_name(patch)}",
+            )
+        result = self.__class__(patch_props(self, patch.props))
+        setattr(result, "_d42_patch_completed", True)
+        return result
+
     setattr(Refiner, "visit_numeric", visit_numeric)
-    setattr(NumericSchema, "__d42_patch_props__", patch_props)
+    setattr(NumericSchema, "__d42_patch__", patch_numeric)
 
 
 def _install_sdict() -> None:
