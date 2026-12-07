@@ -259,3 +259,72 @@ def test_list_patch_may_append_elements_beyond_base_tail(base: Any):
     res = refine(base, patch.list([schema.int, schema.int, schema.int]))
 
     assert res == schema.list([schema.int, schema.int, schema.int])
+
+
+def test_list_patch_head_can_append_elements_after_base():
+    res = refine(
+        schema.list([schema.int, ...]),
+        patch.list([patch.as_is, patch.int.min(2)]),
+    )
+
+    assert res == schema.list([schema.int, schema.int.min(2)])
+
+
+def test_list_patch_tail_can_prepend_elements_before_base():
+    res = refine(
+        schema.list([..., schema.int]),
+        patch.list([patch.int.min(2), patch.as_is]),
+    )
+
+    assert res == schema.list([schema.int.min(2), schema.int])
+
+
+def test_list_patch_tail_requires_suffix_alignment():
+    with raises(RefinementError):
+        refine(
+            schema.list([..., schema.int]),
+            patch.list([patch.int.min(2), patch.str]),
+        )
+
+
+def test_list_patch_body_can_add_elements_around_base_zone():
+    res = refine(
+        schema.list([..., schema.int, ...]),
+        patch.list([patch.str, patch.as_is, patch.int.min(2)]),
+    )
+
+    assert res == schema.list([
+        schema.str,
+        schema.int,
+        schema.int.min(2),
+    ])
+
+
+def test_list_patch_ellipsis_on_unconstrained_base():
+    res = refine(schema.list, patch.list([...]))
+
+    assert res == schema.list([...])
+
+
+def test_list_patch_as_is_on_wildcard_base():
+    res = refine(schema.list([...]), patch.list([patch.as_is]))
+
+    assert res == schema.list([...])
+
+
+def test_list_patch_as_is_on_unconstrained_base():
+    res = refine(schema.list, patch.list([patch.as_is]))
+
+    assert res == schema.list([...])
+
+
+def test_list_patch_as_is_and_ellipsis_collapse_to_wildcard():
+    res = refine(schema.list, patch.list([patch.as_is, ...]))
+
+    assert res == schema.list([...])
+
+
+def test_list_patch_as_is_keeps_length_constraint():
+    res = refine(schema.list.len(2), patch.list([patch.as_is]))
+
+    assert res == schema.list([...]).len(2)

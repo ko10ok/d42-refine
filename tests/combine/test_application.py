@@ -228,3 +228,24 @@ def test_combine_refine_does_not_mutate_inputs():
     assert narrow == refine.combine(schema.int.min(1), schema.int.max(10))
 
     assert isinstance(res, CombineSchema)
+
+
+def test_combine_patch_list_ellipsis_on_unconstrained_base():
+    result = refine(schema.list, refine.combine(
+        patch.list([...]),
+        schema.list.len(2),
+    ))
+
+    assert not validate(result, [1, 2]).has_errors()
+    assert validate(result, [1]).has_errors()
+    assert validate(result, [1, 2, 3]).has_errors()
+
+
+def test_combine_patch_list_as_is_on_wildcard_base():
+    result = refine(schema.list([...]), refine.combine(
+        patch.list([patch.as_is]),
+        schema.list.len(2),
+    ))
+
+    assert not validate(result, ["a", 2]).has_errors()
+    assert validate(result, []).has_errors()

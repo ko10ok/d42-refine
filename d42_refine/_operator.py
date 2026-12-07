@@ -3,7 +3,7 @@ from typing import Any, Callable, Optional
 from d42.declaration.types import Schema
 
 from ._patch import Patch
-from ._refiner import refine
+from ._refiner import _contains_schema, refine
 
 __all__ = ("disable_schema_substitution", "enable_schema_substitution", "is_enabled",)
 
@@ -28,7 +28,7 @@ def enable_schema_substitution() -> None:
     original_mod = Schema.__mod__
 
     def __mod__(self: Schema[Any], other: Any) -> Any:
-        if isinstance(other, (Schema, Patch)):
+        if isinstance(other, Patch) or _contains_schema(other):
             return refine(self, other)
         return original_mod(self, other)
 

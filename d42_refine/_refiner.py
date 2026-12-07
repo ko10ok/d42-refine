@@ -31,6 +31,7 @@ from th import PathHolder
 
 from ._combine import CombineSchema, refine_combine_base, resolve_combine
 from ._errors import RefinementError, make_refinement_error
+from ._exp_types import ensure_for
 from ._patch import Patch, is_all_keys, is_as_is
 
 __all__ = ("Refiner", "is_refinement", "refine",)
@@ -50,8 +51,70 @@ def _unwrap_alias(schema: GenericSchema) -> GenericSchema:
     return schema
 
 
+def _is_missing_visitor_error(exception: AttributeError, refiner: "Refiner") -> bool:
+    """Return True for AttributeError raised by a visitor lookup on ``refiner``."""
+    name = getattr(exception, "name", None)
+    obj = getattr(exception, "obj", None)
+    if isinstance(name, str) and name.startswith("visit_"):
+        return obj is None or obj is refiner
+    return "object has no attribute 'visit_" in str(exception)
+
+
 def _is_any_schema(schema: GenericSchema) -> bool:
     return isinstance(schema, AnySchema) and (schema.props.types is Nil)
+
+
+def _contains_schema(value: Any) -> bool:
+    """Return ``True`` if ``value`` or one of its nested items is a schema."""
+    if isinstance(value, (Schema, Patch)):
+        return True
+    if isinstance(value, list):
+        return any(_contains_schema(item) for item in value)
+    if isinstance(value, dict):
+        return any(_contains_schema(item) for item in value.values())
+    return False
+
+
+def _contains_ellipsis(value: Any) -> bool:
+    """Return ``True`` if ``value`` or one of its nested items is an ellipsis."""
+    if is_ellipsis(value):
+        return True
+    if isinstance(value, list):
+        return any(_contains_ellipsis(item) for item in value)
+    if isinstance(value, dict):
+        return any(_contains_ellipsis(item) for item in value.values())
+    return False
+
+
+def _value_to_schema(value: Any) -> GenericSchema:
+    """Return the schema for a data value.
+
+    Native values are delegated to :func:`d42.utils.from_native` so that the
+    result follows the same conversion rules as d42 substitution. Containers
+    that contain nested schemas are converted recursively, so schema values
+    work at any nesting level.
+    """
+    if isinstance(value, Patch):
+        return value.schema
+    if isinstance(value, Schema):
+        return value
+    if isinstance(value, list) and _contains_schema(value):
+        return ListSchema()([_value_to_schema(item) for item in value])
+    if isinstance(value, dict) and _contains_schema(value):
+        return DictSchema()({
+            key: _value_to_schema(item) for key, item in value.items()
+        })
+    return from_native(value)
+
+
+def _reduce_any(schema: GenericSchema) -> GenericSchema:
+    """Collapse ``any`` with a single branch to that branch, recursively."""
+    while isinstance(schema, AnySchema) and (schema.props.types is not Nil):
+        types = schema.props.types
+        if len(types) != 1:
+            break
+        schema = types[0]
+    return schema
 
 
 def _key_mode(flag: Any) -> str:
@@ -138,6 +201,10 @@ class Refiner:
         if not isinstance(base, Schema):
             raise TypeError(f"{base!r} is not a schema")
 
+        ensure_for(base)
+        if isinstance(narrow, Schema):
+            ensure_for(narrow)
+
         if isinstance(base, CombineSchema):
             return refine_combine_base(self, base, narrow, path)
 
@@ -162,7 +229,19 @@ class Refiner:
         if refine_method is not None:
             return cast(GenericSchema, refine_method(self, narrow=narrow, path=path))
 
-        return cast(GenericSchema, base.__accept__(cast(Any, self), narrow=narrow, path=path))
+        refine_base = getattr(narrow, "__d42_refine_base__", None)
+        if refine_base is not None:
+            return cast(GenericSchema, refine_base(self, base=base, path=path))
+
+        try:
+            return cast(
+                GenericSchema,
+                base.__accept__(cast(Any, self), narrow=narrow, path=path),
+            )
+        except AttributeError as exception:
+            if not _is_missing_visitor_error(exception, self):
+                raise
+            return self.visit(base, narrow=narrow, path=path)
 
     def _apply_value(self, base: GenericSchema, narrow: Any,
                      path: PathHolder) -> GenericSchema:
@@ -184,6 +263,12 @@ class Refiner:
     def _apply_data(self, base: GenericSchema, narrow: Any,
                     path: PathHolder) -> GenericSchema:
         """Apply raw data, refining schema leaves at every nesting level."""
+        ensure_for(base)
+        if not isinstance(narrow, (Schema, Patch, CombineSchema)):
+            prepare_data = getattr(base, "__d42_prepare_data__", None)
+            if prepare_data is not None:
+                narrow = prepare_data(narrow)
+
         if isinstance(base, GenericTypeAliasSchema):
             return cast(GenericSchema, substitute(base, narrow))
 
@@ -192,6 +277,9 @@ class Refiner:
 
         if isinstance(narrow, list) and isinstance(base, ListSchema):
             return self._apply_list_data(base, narrow, path)
+
+        if _contains_schema(narrow) and not _contains_ellipsis(narrow):
+            return self._refine(base, _value_to_schema(narrow), path)
 
         return cast(GenericSchema, substitute(base, narrow))
 
@@ -212,7 +300,7 @@ class Refiner:
             if key not in result:
                 if not has_wildcard:
                     raise SubstitutionError(f"Unknown key {key!r}")
-                result[key] = (self._data_schema(value), False)
+                result[key] = (_value_to_schema(value), False)
                 continue
 
             base_value, base_flag = result[key]
@@ -240,16 +328,9 @@ class Refiner:
 
         return base.__class__(base.props.update(keys=result))
 
-    def _data_schema(self, value: Any) -> GenericSchema:
-        if isinstance(value, Patch):
-            return value.schema
-        if isinstance(value, Schema):
-            return value
-        return from_native(value)
-
     def _apply_list_data(self, base: ListSchema, data: List[Any],
                          path: PathHolder) -> ListSchema:
-        if not any(isinstance(item, (Schema, Patch)) for item in data):
+        if _contains_ellipsis(data) or not _contains_schema(data):
             return cast(ListSchema, substitute(base, data))
 
         shape = _list_shape(base)
@@ -274,10 +355,66 @@ class Refiner:
             return base.__class__(base.props.update(elements=elements, type=Nil))
 
         if shape.kind == "any":
-            elements = [self._data_schema(value) for value in data]
+            elements = [_value_to_schema(value) for value in data]
             return base.__class__(base.props.update(elements=elements, type=Nil))
 
-        return cast(ListSchema, substitute(base, data))
+        return self._apply_ellipsis_list_data(base, shape, data, path)
+
+    def _apply_ellipsis_list_data(self, base: ListSchema, shape: _ListShape,
+                                  data: List[Any], path: PathHolder) -> ListSchema:
+        base_elements = shape.elements
+        base_count = len(base_elements)
+
+        if shape.kind == "head":
+            if len(data) < base_count:
+                return cast(ListSchema, substitute(base, data))
+            elements = [
+                self._apply_value(base_elements[index], data[index], _child(path, index))
+                for index in range(base_count)
+            ]
+            elements.extend(_value_to_schema(value) for value in data[base_count:])
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        if shape.kind == "tail":
+            if len(data) < base_count:
+                return cast(ListSchema, substitute(base, data))
+            offset = len(data) - base_count
+            elements = [_value_to_schema(value) for value in data[:offset]]
+            elements.extend(
+                self._apply_value(base_elements[index], data[offset + index],
+                                  _child(path, offset + index))
+                for index in range(base_count)
+            )
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        return self._apply_body_list_data(base, base_elements, data, path)
+
+    def _apply_body_list_data(self, base: ListSchema, base_elements: List[GenericSchema],
+                              data: List[Any], path: PathHolder) -> ListSchema:
+        base_count = len(base_elements)
+        for offset in range(len(data) - base_count + 1):
+            try:
+                refined = [
+                    self._apply_value(base_elements[index], data[offset + index],
+                                      _child(path, offset + index))
+                    for index in range(base_count)
+                ]
+            except (RefinementError, SubstitutionError):
+                continue
+            elements = [_value_to_schema(value) for value in data[:offset]]
+            elements.extend(refined)
+            elements.extend(
+                _value_to_schema(value)
+                for value in data[offset + base_count:]
+            )
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        try:
+            return cast(ListSchema, substitute(base, data))
+        except AttributeError:
+            raise SubstitutionError(
+                "List data does not satisfy the base schema"
+            ) from None
 
     def visit(self, schema: GenericSchema, *,
               narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> GenericSchema:
@@ -868,6 +1005,12 @@ class Refiner:
             return True
         return len(keys) == 1 and ... in keys
 
+    def _dict_result(self, base: DictSchema, narrow: DictSchema,
+                     props: Any) -> DictSchema:
+        if getattr(type(base), "__d42_sdict__", False):
+            return base.__class__(props)
+        return narrow.__class__(props)
+
     def visit_dict(self, schema: DictSchema, *,
                    narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> DictSchema:
         if not isinstance(narrow, DictSchema):
@@ -878,7 +1021,7 @@ class Refiner:
 
         if schema.props.keys is Nil:
             if narrow.props.keys is Nil:
-                return cast(DictSchema, self._copy(narrow))
+                return self._dict_result(schema, narrow, narrow.props)
 
             narrow_keys = cast(Dict[Any, Any], narrow.props.keys)
             if any(is_all_keys(key) for key in narrow_keys):
@@ -891,11 +1034,11 @@ class Refiner:
                     return cast(DictSchema, self._copy(schema))
                 narrow = narrow.__class__(narrow.props.update(keys=filtered))
 
-            return cast(DictSchema, self._copy(narrow))
+            return self._dict_result(schema, narrow, narrow.props)
 
         if narrow.props.keys is Nil:
             if self._dict_is_any(schema.props.keys):
-                return cast(DictSchema, self._copy(narrow))
+                return self._dict_result(schema, narrow, narrow.props)
             raise make_refinement_error(
                 path,
                 "DictSchema allows arbitrary keys but the base schema does not",
@@ -975,7 +1118,7 @@ class Refiner:
         if base_has_wildcard and (keep_all or narrow_has_wildcard):
             result[...] = (..., False)
 
-        return narrow.__class__(narrow.props.update(keys=result))
+        return self._dict_result(schema, narrow, narrow.props.update(keys=result))
 
     def visit_any(self, schema: AnySchema, *,
                   narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> AnySchema:
@@ -1052,7 +1195,7 @@ def refine(schema: GenericSchema, narrow: Any) -> GenericSchema:
 
         narrow = complete(schema, narrow)
 
-    return _refiner.refine(schema, narrow)
+    return _reduce_any(_refiner.refine(schema, narrow))
 
 
 def is_refinement(schema: GenericSchema, narrow: Any) -> bool:

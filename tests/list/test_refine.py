@@ -105,6 +105,63 @@ def test_list_tail_refinement():
         assert res == schema.list([..., schema.int.min(1), schema.str.len(2)])
 
 
+def test_list_head_refinement_with_extra_required_elements():
+    base = schema.list([schema.int, ...])
+    narrow = schema.list([schema.int.min(1), schema.int, ...])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_list_tail_refinement_with_extra_required_elements():
+    base = schema.list([..., schema.int])
+    narrow = schema.list([..., schema.int.min(1), schema.int])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_list_body_refinement_with_extra_required_elements():
+    base = schema.list([..., schema.int, ...])
+    narrow = schema.list([..., schema.int.min(1), schema.int, ...])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_list_head_base_allows_longer_fixed_narrow():
+    base = schema.list([schema.int, ...])
+    narrow = schema.list([schema.int, schema.int])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_list_head_base_allows_fixed_narrow_with_unconstrained_suffix():
+    base = schema.list([schema.int, ...])
+    narrow = schema.list([schema.int, schema.str])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_list_tail_base_allows_longer_fixed_narrow():
+    base = schema.list([..., schema.int])
+    narrow = schema.list([schema.int, schema.int])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_list_tail_base_allows_fixed_narrow_with_unconstrained_prefix():
+    base = schema.list([..., schema.int])
+    narrow = schema.list([schema.str, schema.int, schema.int])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_list_tail_base_rejects_fixed_narrow_with_invalid_suffix():
+    base = schema.list([..., schema.int])
+    narrow = schema.list([schema.int, schema.str])
+
+    with raises(RefinementError):
+        refine(base, narrow)
+
+
 def test_list_body_refinement():
     with given:
         base = schema.list([..., schema.int, schema.str, ...])

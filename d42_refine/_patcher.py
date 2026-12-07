@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Dict, Iterable, List, Optional, cast
 
 from d42.declaration import GenericSchema
 from d42.declaration.types import (
@@ -18,13 +18,14 @@ from d42.declaration.types import (
     UUID4Schema,
     optional,
 )
-from d42.utils import from_native, is_ellipsis
+from d42.utils import is_ellipsis
 from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
 
 from ._combine import CombineSchema, _ensure_resolved, make_combine, resolve_combine
 from ._errors import RefinementError, make_refinement_error
+from ._exp_types import ensure_for
 from ._patch import Patch, is_absent_marker, is_all_keys, is_as_is, is_required_marker
 from ._refiner import (
     _child,
@@ -34,6 +35,7 @@ from ._refiner import (
     _list_shape,
     _ListShape,
     _unwrap_alias,
+    _value_to_schema,
 )
 
 __all__ = ("Patcher", "complete",)
@@ -107,6 +109,10 @@ class Patcher:
         if isinstance(patch, Patch):
             patch = patch.schema
 
+        ensure_for(current)
+        if isinstance(patch, Schema):
+            ensure_for(patch)
+
         if is_as_is(patch):
             return current
 
@@ -132,6 +138,14 @@ class Patcher:
             from ._refiner import _refiner
 
             return resolve_combine(_refiner, current, patch, path)
+
+        schema_patch_hook = getattr(current, "__d42_patch__", None)
+        if schema_patch_hook is not None:
+            completed = schema_patch_hook(self, patch, path)
+            if not isinstance(completed, Schema):
+                raise TypeError(f"{completed!r} did not return a schema")
+            setattr(completed, "_d42_patch_completed", True)
+            return completed
 
         patch_hook = getattr(current, "__d42_patch_props__", None)
         if patch_hook is not None:
@@ -211,12 +225,8 @@ class Patcher:
         return _refiner._apply_data(current, value, path)
 
     def _value_schema(self, value: Any) -> GenericSchema:
-        if isinstance(value, Patch):
-            return value.schema
-        if isinstance(value, Schema):
-            return value
         try:
-            return from_native(value)
+            return _value_to_schema(value)
         except ValueError:
             raise make_refinement_error(
                 PathHolder(),
@@ -426,6 +436,12 @@ class Patcher:
     def _complete_list_elements(self, current: ListSchema, base_shape: _ListShape,
                                 patch_elements: List[Any],
                                 path: PathHolder) -> List[Any]:
+        if (base_shape.kind == "any") and patch_elements and all(
+            is_ellipsis(element) or is_as_is(element)
+            for element in patch_elements
+        ):
+            return [...]
+
         base_raw = current.props.elements if current.props.elements is not Nil else []
         base_ellipsis = {
             index for index, element in enumerate(base_raw) if is_ellipsis(element)
@@ -448,7 +464,8 @@ class Patcher:
             element for element in patch_elements if not is_ellipsis(element)
         ]
         base_elems = [element for element in base_shape.elements if not is_ellipsis(element)]
-        offset = self._find_list_offset(base_elems, patch_concrete, path)
+        offset = self._find_list_offset(base_elems, patch_concrete, path,
+                                        base_shape.kind)
         if body_head_patch and (offset is None):
             raise make_refinement_error(
                 path,
@@ -480,14 +497,21 @@ class Patcher:
         return completed
 
     def _find_list_offset(self, base_elems: List[Any], patch_concrete: List[Any],
-                          path: PathHolder) -> Optional[int]:
+                          path: PathHolder, kind: str) -> Optional[int]:
         if not base_elems:
             return 0
         limit = len(patch_concrete) - len(base_elems)
         if limit < 0:
             return None
 
-        for offset in range(limit + 1):
+        if kind == "tail":
+            offsets: Iterable[int] = (limit,)
+        elif kind in ("head", "fixed"):
+            offsets = (0,)
+        else:
+            offsets = range(limit + 1)
+
+        for offset in offsets:
             try:
                 for index, base_element in enumerate(base_elems):
                     self._complete_nested(

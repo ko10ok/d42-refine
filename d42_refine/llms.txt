@@ -155,6 +155,23 @@ refine(schema.int, 5)  # schema.int(5)
 - Patches can not widen; widening raises `RefinementError`.
 - A no-op patch is allowed and returns the current schema unchanged.
 
+## district42-exp-types
+
+`numeric`, `sdict`, and `unordered` are supported. Import the family
+module to register it with d42 before using `schema.<name>`:
+
+```python
+import district42_exp_types.numeric  # noqa: F401
+from d42 import schema
+from d42_refine import refine
+
+refine(schema.numeric.min(1), schema.numeric.min(5))
+```
+
+`patch.numeric`, `patch.sdict`, and `patch.unordered` raise
+`PatchConstructionError` until the matching module is imported; this avoids
+surprising auto-imports. See `docs/exp-types.md`.
+
 ## Custom type
 
 ```python
@@ -198,3 +215,16 @@ class BoxSchema(Schema[BoxProps]):
 `__d42_patch_props__` returns merged props. `__d42_validate_props__` runs after
 merging. Both may raise `RefinementError`, which is annotated with the path.
 Without `__d42_patch_props__`, only an identical custom patch is accepted.
+
+`__d42_patch__` is a full replacement hook and runs before
+`__d42_patch_props__`. It receives `(patcher, patch, path)` and returns a schema.
+
+Other optional hooks:
+
+- `__d42_refine_base__` on the narrow schema runs when the base has no
+  `__d42_refine__` and the schemas are not equal. A base hook still wins.
+- `__d42_prepare_data__` transforms raw data before dict/list/schema dispatch;
+  it is not called for schemas or patches.
+
+Generic behavior: equal custom schemas are a no-op; unknown `visit_*` visitors
+raise `RefinementError` instead of leaking `AttributeError`.

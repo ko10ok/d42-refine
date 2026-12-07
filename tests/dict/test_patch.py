@@ -336,6 +336,27 @@ def test_patch_dict_absent_key_cannot_receive_value():
         refine(current, patch.dict({"a": schema.int}))
 
 
+def test_patch_dict_nested_plain_dict_supports_absent():
+    current = schema.dict({
+        "a": schema.dict({optional("b"): schema.int}),
+    })
+
+    res = refine(current, patch.dict({"a": {"b": patch.absent}}))
+
+    nested = res.props.keys["a"][0]
+    assert nested.props.keys["b"] == (schema.int, optional.absent)
+
+
+def test_patch_dict_nested_plain_dict_supports_required():
+    current = schema.dict({
+        "a": schema.dict({optional("b"): schema.int}),
+    })
+
+    assert refine(current, patch.dict({"a": {"b": patch.required}})) == schema.dict({
+        "a": schema.dict({"b": schema.int}),
+    })
+
+
 def test_patch_dict_wildcard_can_be_kept_on_wildcard_base():
     current = schema.dict({...: ...})
 

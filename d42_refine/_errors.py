@@ -1,5 +1,6 @@
 from typing import Any
 
+from d42.substitution.errors import SubstitutionError
 from th import PathHolder
 
 __all__ = (
@@ -13,8 +14,12 @@ __all__ = (
 )
 
 
-class RefinementError(Exception):
-    """Raised when one schema can not be refined with another schema."""
+class RefinementError(SubstitutionError):
+    """Raised when one schema can not be refined with another schema.
+
+    It is also a :class:`d42.substitution.errors.SubstitutionError`, so callers
+    that already handle failed data substitution catch refinement failures too.
+    """
 
 
 class PatchConstructionError(ValueError):

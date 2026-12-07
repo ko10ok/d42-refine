@@ -117,3 +117,64 @@ def test_mixed_data_rejects_widening_nested_schema():
 
     with raises(RefinementError):
         refine(base, {"id": schema.int})
+
+
+def test_list_ellipsis_data_can_contain_nested_schema_dict():
+    base = schema.list([schema.int, ...])
+
+    result = refine(base, [1, {"name": schema.str.len(1, 5)}])
+
+    assert result == schema.list([
+        schema.int(1),
+        schema.dict({"name": schema.str.len(1, 5)}),
+    ])
+
+
+def test_list_ellipsis_data_can_contain_nested_schema_list():
+    base = schema.list([schema.int, ...])
+
+    result = refine(base, [1, [schema.str("x")]])
+
+    assert result == schema.list([
+        schema.int(1),
+        schema.list([schema.str("x")]),
+    ])
+
+
+def test_list_ellipsis_data_can_contain_nested_patch_dict():
+    base = schema.list([schema.int, ...])
+
+    result = refine(base, [1, {"id": patch.int.min(2)}])
+
+    assert result == schema.list([
+        schema.int(1),
+        schema.dict({"id": schema.int.min(2)}),
+    ])
+
+
+def test_dict_wildcard_data_can_contain_nested_schema():
+    base = schema.dict({"id": schema.int, ...: ...})
+
+    result = refine(base, {"id": 1, "payload": {"name": schema.str("bob")}})
+
+    assert result == schema.dict({
+        "id": schema.int(1),
+        ...: ...,
+        "payload": schema.dict({"name": schema.str("bob")}),
+    })
+
+
+def test_dict_any_value_data_can_contain_nested_schema():
+    base = schema.dict({"payload": schema.any})
+
+    result = refine(base, {"payload": {"items": [schema.int(2)]}})
+
+    assert result == schema.dict({
+        "payload": schema.dict({"items": schema.list([schema.int(2)])}),
+    })
+
+
+def test_any_data_can_contain_nested_schema():
+    result = refine(schema.any, {"name": schema.str("bob")})
+
+    assert result == schema.dict({"name": schema.str("bob")})
