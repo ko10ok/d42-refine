@@ -309,7 +309,63 @@ class Refiner:
             elements = [self._data_schema(value) for value in data]
             return base.__class__(base.props.update(elements=elements, type=Nil))
 
-        return cast(ListSchema, substitute(base, data))
+        return self._apply_ellipsis_list_data(base, shape, data, path)
+
+    def _apply_ellipsis_list_data(self, base: ListSchema, shape: _ListShape,
+                                  data: List[Any], path: PathHolder) -> ListSchema:
+        base_elements = shape.elements
+        base_count = len(base_elements)
+
+        if shape.kind == "head":
+            if len(data) < base_count:
+                return cast(ListSchema, substitute(base, data))
+            elements = [
+                self._apply_value(base_elements[index], data[index], _child(path, index))
+                for index in range(base_count)
+            ]
+            elements.extend(self._data_schema(value) for value in data[base_count:])
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        if shape.kind == "tail":
+            if len(data) < base_count:
+                return cast(ListSchema, substitute(base, data))
+            offset = len(data) - base_count
+            elements = [self._data_schema(value) for value in data[:offset]]
+            elements.extend(
+                self._apply_value(base_elements[index], data[offset + index],
+                                  _child(path, offset + index))
+                for index in range(base_count)
+            )
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        return self._apply_body_list_data(base, base_elements, data, path)
+
+    def _apply_body_list_data(self, base: ListSchema, base_elements: List[GenericSchema],
+                              data: List[Any], path: PathHolder) -> ListSchema:
+        base_count = len(base_elements)
+        for offset in range(len(data) - base_count + 1):
+            try:
+                refined = [
+                    self._apply_value(base_elements[index], data[offset + index],
+                                      _child(path, offset + index))
+                    for index in range(base_count)
+                ]
+            except (RefinementError, SubstitutionError):
+                continue
+            elements = [self._data_schema(value) for value in data[:offset]]
+            elements.extend(refined)
+            elements.extend(
+                self._data_schema(value)
+                for value in data[offset + base_count:]
+            )
+            return base.__class__(base.props.update(elements=elements, type=Nil))
+
+        try:
+            return cast(ListSchema, substitute(base, data))
+        except AttributeError:
+            raise SubstitutionError(
+                "List data does not satisfy the base schema"
+            ) from None
 
     def visit(self, schema: GenericSchema, *,
               narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> GenericSchema:

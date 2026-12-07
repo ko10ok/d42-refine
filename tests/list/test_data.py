@@ -55,6 +55,40 @@ def test_data_refinement_supports_ellipsis():
         [patch.int(2), schema.int(3), 4],
         schema.list([schema.int(2), schema.int(3), schema.int(4)]),
     ),
+    (
+        schema.list([schema.int, ...]),
+        [1, schema.int(2)],
+        schema.list([schema.int(1), schema.int(2)]),
+    ),
+    (
+        schema.list([..., schema.int]),
+        [schema.int(2), 1],
+        schema.list([schema.int(2), schema.int(1)]),
+    ),
+    (
+        schema.list([schema.int, schema.str, ...]),
+        [1, "x", schema.bool(True), 4],
+        schema.list([
+            schema.int(1),
+            schema.str("x"),
+            schema.bool(True),
+            schema.int(4),
+        ]),
+    ),
+    (
+        schema.list([..., schema.int, schema.str]),
+        [schema.bool(True), 1, "x"],
+        schema.list([
+            schema.bool(True),
+            schema.int(1),
+            schema.str("x"),
+        ]),
+    ),
+    (
+        schema.list([schema.int, ...]),
+        [1, patch.int.min(2)],
+        schema.list([schema.int(1), schema.int.min(2)]),
+    ),
 ])
 def test_list_data_refinement_with_schema_values(base: Any, data: Any, expected: Any):
     with given:
@@ -67,12 +101,17 @@ def test_list_data_refinement_with_schema_values(base: Any, data: Any, expected:
         assert res == expected
 
 
+def test_list_data_is_refinement_with_schema_value_in_ellipsis():
+    assert is_refinement(schema.list([schema.int, ...]), [1, schema.int(2)])
+
+
 @pytest.mark.parametrize(("base", "data", "error"), [
     (schema.list([schema.int, schema.str]), [1, schema.int(2)], RefinementError),
     (schema.list([schema.int]), [1, schema.int(2)], SubstitutionError),
     (schema.list([]), [schema.int(1)], SubstitutionError),
-    (schema.list([schema.int, ...]), [1, schema.int(2)], SubstitutionError),
-    (schema.list([..., schema.int]), [schema.int(2), 1], SubstitutionError),
+    (schema.list([schema.int, schema.str, ...]), [schema.int(1)], SubstitutionError),
+    (schema.list([..., schema.int, schema.str]), [schema.int(1)], SubstitutionError),
+    (schema.list([..., schema.int, ...]), [schema.str("a")], SubstitutionError),
 ])
 def test_list_data_refinement_with_schema_values_error(base: Any, data: Any, error: Any):
     with given:
@@ -82,11 +121,6 @@ def test_list_data_refinement_with_schema_values_error(base: Any, data: Any, err
         refine(base, data)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AttributeError,
-    reason="d42 substitution does not support schemas inside a body-shaped list",
-)
 def test_list_data_refinement_body_with_schema_value():
     with given:
         base = schema.list([..., schema.int, ...])
@@ -96,6 +130,43 @@ def test_list_data_refinement_body_with_schema_value():
 
     with then:
         assert res == schema.list([schema.int(2), schema.int(1)])
+
+
+def test_list_data_refinement_body_with_schema_outside_element_zone():
+    with given:
+        base = schema.list([..., schema.int, ...])
+
+    with when:
+        res = refine(base, [schema.str("a"), 2])
+
+    with then:
+        assert res == schema.list([schema.str("a"), schema.int(2)])
+
+
+def test_list_data_refinement_body_with_schema_values_around_zone():
+    with given:
+        base = schema.list([..., schema.int, schema.str, ...])
+
+    with when:
+        res = refine(base, ["x", schema.int(1), schema.str("y")])
+
+    with then:
+        assert res == schema.list([
+            schema.str("x"),
+            schema.int(1),
+            schema.str("y"),
+        ])
+
+
+def test_list_data_refinement_body_with_patch_inside_zone():
+    with given:
+        base = schema.list([..., schema.int, ...])
+
+    with when:
+        res = refine(base, [patch.int.min(2), "x"])
+
+    with then:
+        assert res == schema.list([schema.int.min(2), schema.str("x")])
 
 
 def test_list_data_can_contain_combine_schema():

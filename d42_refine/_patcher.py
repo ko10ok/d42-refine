@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Dict, Iterable, List, Optional, cast
 
 from d42.declaration import GenericSchema
 from d42.declaration.types import (
@@ -461,7 +461,8 @@ class Patcher:
             element for element in patch_elements if not is_ellipsis(element)
         ]
         base_elems = [element for element in base_shape.elements if not is_ellipsis(element)]
-        offset = self._find_list_offset(base_elems, patch_concrete, path)
+        offset = self._find_list_offset(base_elems, patch_concrete, path,
+                                        base_shape.kind)
         if body_head_patch and (offset is None):
             raise make_refinement_error(
                 path,
@@ -493,14 +494,21 @@ class Patcher:
         return completed
 
     def _find_list_offset(self, base_elems: List[Any], patch_concrete: List[Any],
-                          path: PathHolder) -> Optional[int]:
+                          path: PathHolder, kind: str) -> Optional[int]:
         if not base_elems:
             return 0
         limit = len(patch_concrete) - len(base_elems)
         if limit < 0:
             return None
 
-        for offset in range(limit + 1):
+        if kind == "tail":
+            offsets: Iterable[int] = (limit,)
+        elif kind in ("head", "fixed"):
+            offsets = (0,)
+        else:
+            offsets = range(limit + 1)
+
+        for offset in offsets:
             try:
                 for index, base_element in enumerate(base_elems):
                     self._complete_nested(
