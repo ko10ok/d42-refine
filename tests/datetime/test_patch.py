@@ -5,7 +5,13 @@ import pytest
 from d42 import schema
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, is_refinement, patch, refine
+
+MIN_DT = datetime(2024, 1, 1, 12, 0)
+MID_DT = datetime(2024, 6, 1, 12, 0)
+MAX_DT = datetime(2024, 12, 1, 12, 0)
+LOW_DT = datetime(2023, 12, 1, 12, 0)
+HIGH_DT = datetime(2025, 1, 1, 12, 0)
 
 
 @pytest.mark.parametrize(("current", "patch_schema", "expected"), [
@@ -43,3 +49,75 @@ def test_patch_keeps_datetime_value_only():
 
     with raises(RefinementError):
         refine(current, patch.datetime(datetime(2024, 1, 2, 12, 0)))
+
+
+@pytest.mark.parametrize(("current", "patch_schema", "expected"), [
+    (
+        schema.datetime.min(MIN_DT),
+        patch.datetime.min(MID_DT),
+        schema.datetime.min(MID_DT),
+    ),
+    (
+        schema.datetime.max(MAX_DT),
+        patch.datetime.max(MID_DT),
+        schema.datetime.max(MID_DT),
+    ),
+    (
+        schema.datetime.min(MIN_DT).max(MAX_DT),
+        patch.datetime.min(MID_DT),
+        schema.datetime.min(MID_DT).max(MAX_DT),
+    ),
+    (
+        schema.datetime.min(MIN_DT).max(MAX_DT),
+        patch.datetime.max(MID_DT),
+        schema.datetime.min(MIN_DT).max(MID_DT),
+    ),
+    (
+        schema.datetime.min(MIN_DT).max(MAX_DT),
+        patch.datetime.min(MID_DT).max(MID_DT),
+        schema.datetime.min(MID_DT).max(MID_DT),
+    ),
+])
+def test_datetime_patch_narrows_bounds(current: Any, patch_schema: Any,
+                                       expected: Any) -> None:
+    res = refine(current, patch_schema)
+
+    assert res == expected
+    assert is_refinement(current, patch_schema)
+
+
+@pytest.mark.parametrize(("current", "patch_schema"), [
+    (schema.datetime.min(MID_DT), patch.datetime.min(MIN_DT)),
+    (schema.datetime.max(MID_DT), patch.datetime.max(MAX_DT)),
+    (schema.datetime.min(MIN_DT).max(MAX_DT), patch.datetime.min(LOW_DT)),
+    (schema.datetime.min(MIN_DT).max(MAX_DT), patch.datetime.max(HIGH_DT)),
+    (schema.datetime.min(MIN_DT), patch.datetime.max(LOW_DT)),
+])
+def test_datetime_patch_widens_or_empty_range_error(
+        current: Any, patch_schema: Any) -> None:
+    with raises(RefinementError):
+        refine(current, patch_schema)
+
+    assert not is_refinement(current, patch_schema)
+
+
+def test_datetime_patch_keeps_value_and_narrows_bounds():
+    current = schema.datetime(MID_DT)
+
+    res = refine(current, patch.datetime.min(MIN_DT).max(MAX_DT))
+
+    assert res == schema.datetime(MID_DT).min(MIN_DT).max(MAX_DT)
+
+
+def test_datetime_patch_value_outside_patched_bounds_error():
+    current = schema.datetime(MID_DT)
+
+    with raises(RefinementError):
+        refine(current, patch.datetime.min(MAX_DT))
+
+
+def test_datetime_patch_value_outside_current_bounds_error():
+    current = schema.datetime.min(MAX_DT)
+
+    with raises(RefinementError):
+        refine(current, patch.datetime(MID_DT))

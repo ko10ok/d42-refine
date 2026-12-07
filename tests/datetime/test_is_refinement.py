@@ -16,3 +16,17 @@ def test_is_refinement_invalid_refinement():
     narrow = schema.datetime(datetime(2024, 1, 2, 12, 0))
 
     assert is_refinement(current, narrow) is False
+
+
+def test_is_refinement_datetime_bounds():
+    current = schema.datetime.min(datetime(2024, 1, 1, 12, 0))
+    narrow = schema.datetime.min(datetime(2024, 2, 1, 12, 0))
+
+    assert is_refinement(current, narrow) is True
+
+
+def test_is_refinement_datetime_wider_bounds():
+    current = schema.datetime.min(datetime(2024, 2, 1, 12, 0))
+    narrow = schema.datetime.min(datetime(2024, 1, 1, 12, 0))
+
+    assert is_refinement(current, narrow) is False
