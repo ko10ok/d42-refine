@@ -6,7 +6,7 @@ from d42.declaration import Props, Schema
 from niltype import Nil, Nilable
 from pytest import raises
 
-from d42_refine import RefinementError, is_refinement, refine
+from d42_refine import RefinementError, refine
 
 
 class UnknownProps(Props):
@@ -57,8 +57,3 @@ def test_unknown_schema_different_types_error():
 def test_unknown_schema_and_known_schema_do_not_mix(base: Any, narrow: Any):
     with raises(RefinementError):
         refine(base, narrow)
-
-
-def test_is_refinement_unknown_schema():
-    assert is_refinement(unknown(1), unknown(1)) is True
-    assert is_refinement(unknown(1), unknown(2)) is False

@@ -30,3 +30,15 @@ def test_bool_is_not_int_refinement_error():
 def test_bool_is_not_a_subtype_of_int():
     with raises(RefinementError):
         refine(schema.int.min(0).max(1), schema.bool)
+
+
+def test_int_refines_with_any_branches():
+    narrow = schema.any(schema.int(1), schema.int(2))
+
+    assert refine(schema.int.min(0), narrow) == narrow
+
+
+def test_int_refines_with_alias():
+    narrow = schema.alias("UserId", schema.int(1))
+
+    assert refine(schema.int.min(0), narrow) == schema.int(1)

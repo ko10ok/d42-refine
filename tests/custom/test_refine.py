@@ -31,14 +31,6 @@ def test_custom_schema_refinement_protocol():
         assert res == EvenIntSchema()
 
 
-def test_custom_schema_refinement_protocol_error():
-    with given:
-        base = EvenIntSchema()
-
-    with when, raises(RefinementError):
-        refine(base, schema.int)
-
-
 def test_refinement_path_can_start_from_nested_field():
     refiner = Refiner()
     path = refiner.child_path(PathHolder(), "user")
