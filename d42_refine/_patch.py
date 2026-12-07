@@ -9,6 +9,7 @@ from d42.utils import is_ellipsis
 from niltype import Nil
 
 from ._errors import PatchConstructionError
+from ._exp_types import ensure_for
 
 __all__ = (
     "AsIsSchema",
@@ -156,6 +157,9 @@ def _build_dict_patch(keys: Dict[Any, Any],
                 "`...` is only supported as a patch.dict key"
             )
 
+        if isinstance(value, dict):
+            value = Patch(_build_dict_patch(value, schema_type))
+
         real_keys[real_key] = (value, isinstance(key, optional))
 
     return cast(DictSchema, schema_type(DictProps().update(keys=real_keys)))
@@ -197,6 +201,7 @@ class Patch:
     __slots__ = ("schema",)
 
     def __init__(self, schema_: GenericSchema) -> None:
+        ensure_for(schema_)
         self.schema = schema_
 
     def __accept__(self, visitor: Any, **kwargs: Any) -> Any:
@@ -226,7 +231,11 @@ class Patch:
         result: Any
 
         if isinstance(target, DictSchema) and len(args) == 1 and isinstance(args[0], dict):
-            result = _build_dict_patch(args[0], target.__class__)
+            keys = args[0]
+            prepare = getattr(target, "__d42_prepare_patch_keys__", None)
+            if prepare is not None:
+                keys = prepare(keys)
+            result = _build_dict_patch(keys, target.__class__)
         elif isinstance(target, ListSchema) and len(args) == 1:
             value = args[0]
             if isinstance(value, list):

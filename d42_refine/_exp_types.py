@@ -103,6 +103,7 @@ def _install_sdict() -> None:
 
     setattr(Refiner, "visit_sdict", visit_sdict)
     setattr(SDictSchema, "__d42_prepare_data__", prepare_data)
+    setattr(SDictSchema, "__d42_prepare_patch_keys__", prepare_data)
 
 
 def _install_unordered() -> None:
@@ -183,7 +184,7 @@ def _visit_unordered(self: Any, schema: Any, *, narrow: Any, path: Any,
                      **kwargs: Any) -> Any:
     from district42_exp_types.unordered import UnorderedSchema
 
-    from ._refiner import _child, _list_interval, _list_shape
+    from ._refiner import _child, _is_any_schema, _list_interval, _list_shape
 
     if not isinstance(narrow, UnorderedSchema):
         raise make_refinement_error(
@@ -208,6 +209,10 @@ def _visit_unordered(self: Any, schema: Any, *, narrow: Any, path: Any,
         )
     if (narrow_high is not None) and (narrow_low > narrow_high):
         raise make_refinement_error(path, "refined list length range is empty")
+
+    if (base_shape.kind == "type"
+            and _is_any_schema(cast(Any, base_shape.type_schema))):
+        return self._copy(narrow)
 
     if base_shape.kind == "any":
         return self._copy(narrow)

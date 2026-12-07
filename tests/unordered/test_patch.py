@@ -167,6 +167,18 @@ def test_unordered_patch_tail_shape():
     assert refine(base, narrow) == schema.unordered([schema.int.min(1), ...])
 
 
+def test_unordered_patch_ellipsis_only_is_noop():
+    base = schema.unordered([schema.int, schema.str])
+
+    assert refine(base, patch.unordered([...])) == base
+
+
+def test_unordered_patch_double_ellipsis_is_noop():
+    base = schema.unordered([schema.int, schema.str])
+
+    assert refine(base, patch.unordered([..., ...])) == base
+
+
 def test_unordered_patch_fixed_base_rejects_extra_as_is():
     with raises(RefinementError, match="can not reuse"):
         refine(schema.unordered([schema.int]), patch.unordered([patch.as_is, schema.int]))

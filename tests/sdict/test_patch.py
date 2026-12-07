@@ -33,6 +33,74 @@ def test_sdict_patch_nested_sdict():
         assert isinstance(res.props.keys["user"][0], SDictSchema)
 
 
+def test_sdict_patch_dotted_key():
+    with given:
+        base = schema.sdict({"a.b": schema.int})
+
+    with when:
+        res = refine(base, patch.sdict({"a.b": patch.int.min(1)}))
+
+    with then:
+        assert res == schema.sdict({"a.b": schema.int.min(1)})
+
+
+def test_sdict_patch_dotted_key_nested_levels():
+    with given:
+        base = schema.sdict({"a.b.c": schema.int})
+
+    with when:
+        res = refine(base, patch.sdict({"a.b.c": patch.int.min(1)}))
+
+    with then:
+        assert res == schema.sdict({"a.b.c": schema.int.min(1)})
+
+
+def test_sdict_patch_dotted_key_unknown_error():
+    with given:
+        base = schema.sdict({"a.b": schema.int})
+
+    with when, raises(RefinementError, match="unknown"):
+        refine(base, patch.sdict({"x.y": patch.int.min(1)}))
+
+    with then:
+        pass
+
+
+def test_sdict_patch_dotted_key_absent():
+    with given:
+        base = schema.sdict({optional("a.b"): schema.int})
+
+    with when:
+        res = refine(base, patch.sdict({"a.b": patch.absent}))
+
+    with then:
+        nested = res.props.keys["a"][0]
+        assert nested.props.keys["b"] == (schema.int, optional.absent)
+
+
+def test_sdict_patch_dotted_key_required():
+    with given:
+        base = schema.sdict({optional("a.b"): schema.int})
+
+    with when:
+        res = refine(base, patch.sdict({"a.b": patch.required}))
+
+    with then:
+        assert res == schema.sdict({"a.b": schema.int})
+
+
+def test_sdict_patch_nested_plain_dict_supports_absent():
+    with given:
+        base = schema.sdict({optional("a.b"): schema.int})
+
+    with when:
+        res = refine(base, patch.sdict({"a": {"b": patch.absent}}))
+
+    with then:
+        nested = res.props.keys["a"][0]
+        assert nested.props.keys["b"] == (schema.int, optional.absent)
+
+
 def test_sdict_patch_optional_to_required():
     with given:
         base = schema.sdict({optional("name"): schema.str})

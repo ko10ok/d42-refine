@@ -241,6 +241,57 @@ def test_unordered_head_base_tail_narrow_extras_error():
         refine(schema.unordered([..., schema.int]), schema.unordered([schema.int, ...]))
 
 
+def test_unordered_any_element_type_accepts_fixed_narrow():
+    base = schema.unordered(schema.any)
+    narrow = schema.unordered([schema.int.min(1), schema.str])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_unordered_any_element_type_accepts_head_narrow():
+    base = schema.unordered(schema.any)
+    narrow = schema.unordered([schema.int.min(1), ...])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_unordered_any_element_type_accepts_any_length_narrow():
+    base = schema.unordered(schema.any)
+    narrow = schema.unordered.len(1)
+
+    assert refine(base, narrow) == narrow
+
+
+def test_unordered_any_element_type_keeps_length_limit():
+    base = schema.unordered(schema.any).len(2)
+    narrow = schema.unordered([schema.int.min(1), schema.str])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_unordered_any_element_type_rejects_shorter_narrow():
+    base = schema.unordered(schema.any).len(2)
+    narrow = schema.unordered([schema.int])
+
+    with raises(RefinementError, match="shorter"):
+        refine(base, narrow)
+
+
+def test_unordered_any_narrow_with_elements_error():
+    base = schema.unordered([schema.int])
+
+    with raises(RefinementError, match="arbitrary elements"):
+        refine(base, schema.unordered.len(1))
+
+
+def test_unordered_ellipsis_base_rejects_longer_fixed_narrow():
+    base = schema.unordered([..., schema.int])
+    narrow = schema.unordered([schema.int, schema.int])
+
+    with raises(RefinementError, match="extra elements"):
+        refine(base, narrow)
+
+
 def test_unordered_refine_does_not_mutate_inputs():
     base = schema.unordered([schema.int, schema.str])
     narrow = schema.unordered([schema.int.min(1), schema.str.len(2)])
