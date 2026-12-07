@@ -433,7 +433,12 @@ class Patcher:
         patch_ellipsis = {
             index for index, element in enumerate(patch_elements) if is_ellipsis(element)
         }
-        if not patch_ellipsis.issubset(base_ellipsis):
+        body_head_patch = (
+            (base_shape.kind == "body")
+            and bool(patch_ellipsis)
+            and (patch_ellipsis == {len(patch_elements) - 1})
+        )
+        if not patch_ellipsis.issubset(base_ellipsis) and not body_head_patch:
             raise make_refinement_error(
                 path,
                 "`...` is only allowed at the same position as in the base list",
@@ -444,6 +449,11 @@ class Patcher:
         ]
         base_elems = [element for element in base_shape.elements if not is_ellipsis(element)]
         offset = self._find_list_offset(base_elems, patch_concrete, path)
+        if body_head_patch and (offset is None):
+            raise make_refinement_error(
+                path,
+                "ListSchema does not contain the base element sequence",
+            )
 
         completed: List[Any] = []
         concrete_index = 0

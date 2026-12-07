@@ -61,8 +61,18 @@ from d42_refine import RefinementError, complete, patch, refine
     ),
     (
         schema.list([..., schema.int, schema.str, ...]),
+        patch.list([patch.as_is, patch.as_is, ...]),
+        schema.list([schema.int, schema.str, ...]),
+    ),
+    (
+        schema.list([..., schema.int, schema.str, ...]),
         patch.list([patch.as_is, patch.as_is]),
         schema.list([schema.int, schema.str]),
+    ),
+    (
+        schema.list([..., schema.int, schema.str, ...]),
+        patch.list([..., patch.as_is, patch.as_is]),
+        schema.list([..., schema.int, schema.str]),
     ),
     (
         schema.list(schema.int),
@@ -122,6 +132,11 @@ def test_list_patch_narrows(current: Any, patch_schema: Any, expected: Any):
         ...,
     ])),
     (schema.list([..., schema.int, schema.str, ...]), patch.list([
+        schema.str,
+        ...,
+    ])),
+    (schema.list([..., schema.int, schema.str, ...]), patch.list([
+        patch.as_is,
         patch.as_is,
         patch.as_is,
         ...,
