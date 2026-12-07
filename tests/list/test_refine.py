@@ -3,11 +3,10 @@ from typing import Any, Callable
 import pytest
 from baby_steps import given, then, when
 from d42 import schema
-from d42.declaration import Schema
 from d42.substitution.errors import SubstitutionError
 from pytest import raises
 
-from d42_refine import RefinementError, refine
+from d42_refine import RefinementError, is_refinement, refine
 
 
 def test_list_exact_elements_refinement():
@@ -245,10 +244,13 @@ def test_list_shape_refinement_matrix(base_name: str, base: Callable[[], Any],
         try:
             res = refine(base_schema, narrow_schema)
         except (RefinementError, SubstitutionError):
+            assert not is_refinement(base_schema, narrow_schema)
             return
 
     with then:
-        assert isinstance(res, Schema)
+        assert is_refinement(base_schema, narrow_schema)
+        assert is_refinement(base_schema, res)
+        assert is_refinement(res, narrow_schema)
 
 
 def test_list_any_element_base_accepts_head_narrow():

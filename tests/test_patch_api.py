@@ -128,17 +128,17 @@ def test_patch_list_supports_positional_as_is():
 
 
 def test_as_is_duplicate_key_error():
-    with raises((RefinementError, ValueError)):
+    with raises(PatchConstructionError):
         patch.as_is("id", "id")
 
 
 def test_as_is_outside_supported_position_error():
-    with raises((TypeError, RefinementError)):
+    with raises(RefinementError):
         refine(schema.int, patch.as_is)
 
 
 def test_patch_value_and_bounds_contradiction_is_declaration_error():
-    with raises(Exception):
+    with raises(DeclarationError):
         patch.int(1).min(2)
 
 
@@ -237,7 +237,7 @@ def test_patch_dict_rejects_ellipsis_value():
         patch.dict({"id": ...})
 
 
-def test_patch_list_supports_all_as_is_length():
+def test_patch_str_supports_all_as_is_length():
     current = schema.str.len(1, 5)
 
     assert refine(current, patch.str.len(patch.as_is, patch.as_is)) == current

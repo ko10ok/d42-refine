@@ -169,7 +169,7 @@ def test_str_patch_value_with_contradicting_substr_error():
 
 
 def test_str_patch_pattern_with_length_error():
-    with raises((DeclarationError, RefinementError)):
+    with raises(DeclarationError):
         refine(schema.str, patch.str.regex("^a+$").len(1, 2))
 
 

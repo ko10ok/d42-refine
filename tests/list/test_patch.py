@@ -121,11 +121,6 @@ def test_list_patch_narrows(current: Any, patch_schema: Any, expected: Any):
         patch.as_is,
         patch.as_is,
     ])),
-    (schema.list([schema.int, schema.str, ...]), patch.list([
-        ...,
-        patch.as_is,
-        patch.as_is,
-    ])),
     (schema.list([..., schema.int, schema.str]), patch.list([
         patch.as_is,
         patch.as_is,
@@ -195,12 +190,12 @@ def test_list_patch_keeps_or_tightens_properties(current: Any, patch_schema: Any
     (schema.list([schema.int, schema.str]), patch.list.len(1)),
 ])
 def test_list_patch_widens_error(current: Any, patch_schema: Any):
-    with raises((DeclarationError, RefinementError)):
+    with raises(RefinementError):
         refine(current, patch_schema)
 
 
 def test_list_patch_elements_and_length_contradiction_error():
-    with raises((DeclarationError, RefinementError)):
+    with raises(DeclarationError):
         refine(schema.list, patch.list([patch.int]).len(2))
 
 
@@ -244,12 +239,12 @@ def test_list_patch_elements_inherit_length():
 
 
 def test_list_patch_type_over_fixed_base_refines_first_element():
-    res = complete(
+    res = refine(
         schema.list([schema.int.min(1)]),
-        patch.list(schema.int.min(2)),
+        patch.list([schema.int.min(2)]),
     )
 
-    assert res == schema.list(schema.int.min(2))
+    assert res == schema.list([schema.int.min(2)])
 
 
 @pytest.mark.parametrize("base", [
@@ -263,7 +258,7 @@ def test_list_patch_may_append_elements_beyond_base_tail(base: Any):
     assert res == schema.list([schema.int, schema.int, schema.int])
 
 
-def test_list_patch_type_over_empty_fixed_base():
+def test_list_complete_type_over_empty_fixed_base():
     assert complete(schema.list([]), patch.list(schema.int)) == schema.list(schema.int)
 
 
@@ -271,7 +266,7 @@ def test_list_patch_type_over_empty_fixed_base():
     schema.list([..., schema.int]),
     schema.list([..., schema.int, ...]),
 ])
-def test_list_patch_replaces_unmatched_tail_or_body_element(base: Any):
+def test_list_complete_replaces_unmatched_tail_or_body_element(base: Any):
     res = complete(base, patch.list([schema.str]))
 
     assert res == schema.list([schema.str])

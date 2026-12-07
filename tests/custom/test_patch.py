@@ -4,7 +4,7 @@ from d42.declaration import Props, Schema
 from niltype import Nil, Nilable
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import PatchConstructionError, RefinementError, patch, refine
 
 
 class BoxProps(Props):
@@ -127,7 +127,7 @@ def test_custom_schema_refine_protocol_is_still_supported():
 
 
 def test_patch_custom_requires_schema_instance():
-    with raises((TypeError, ValueError)):
+    with raises(PatchConstructionError):
         patch.custom(object())
 
 
