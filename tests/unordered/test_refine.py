@@ -284,12 +284,92 @@ def test_unordered_any_narrow_with_elements_error():
         refine(base, schema.unordered.len(1))
 
 
-def test_unordered_ellipsis_base_rejects_longer_fixed_narrow():
+def test_unordered_tail_base_allows_longer_fixed_narrow():
     base = schema.unordered([..., schema.int])
     narrow = schema.unordered([schema.int, schema.int])
 
+    assert refine(base, narrow) == narrow
+
+
+def test_unordered_head_base_allows_longer_head_narrow():
+    base = schema.unordered([schema.int, ...])
+    narrow = schema.unordered([schema.int, schema.int, ...])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_unordered_tail_base_allows_longer_tail_narrow():
+    base = schema.unordered([..., schema.int])
+    narrow = schema.unordered([..., schema.int, schema.int])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_unordered_head_base_rejects_non_uniform_longer_zone():
+    base = schema.unordered([schema.int, ...])
+    narrow = schema.unordered([schema.int, schema.str, ...])
+
     with raises(RefinementError, match="extra elements"):
         refine(base, narrow)
+
+
+def test_unordered_tail_base_allows_fixed_narrow_with_unconstrained_prefix():
+    base = schema.unordered([..., schema.int])
+    narrow = schema.unordered([schema.str, schema.int, schema.int])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_unordered_head_base_allows_fixed_narrow_with_unconstrained_suffix():
+    base = schema.unordered([schema.int, ...])
+    narrow = schema.unordered([schema.int, schema.int, schema.str])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_unordered_tail_base_refines_fixed_narrow_zone():
+    base = schema.unordered([..., schema.int])
+    narrow = schema.unordered([schema.str, schema.int.min(1)])
+
+    assert refine(base, narrow) == narrow
+
+
+def test_unordered_tail_base_rejects_fixed_narrow_with_invalid_suffix():
+    base = schema.unordered([..., schema.int])
+    narrow = schema.unordered([schema.int, schema.str])
+
+    with raises(RefinementError, match="does not contain"):
+        refine(base, narrow)
+
+
+def test_unordered_fixed_base_rejects_narrow_with_arbitrary_extras():
+    base = schema.unordered([schema.int, schema.int, schema.int])
+    narrow = schema.unordered([schema.int, ...]).len(3)
+
+    with raises(RefinementError, match="not allowed"):
+        refine(base, narrow)
+
+
+def test_unordered_head_base_rejects_body_narrow():
+    base = schema.unordered([schema.int, ...])
+    narrow = schema.unordered([..., schema.int, ...])
+
+    with raises(RefinementError, match="extra elements"):
+        refine(base, narrow)
+
+
+def test_unordered_head_base_rejects_incompatible_fixed_narrow():
+    base = schema.unordered([schema.int, ...])
+
+    with raises(RefinementError, match="does not contain"):
+        refine(base, schema.unordered([schema.str]))
+
+
+def test_unordered_tail_base_rejects_incompatible_fixed_narrow():
+    base = schema.unordered([..., schema.int])
+
+    with raises(RefinementError, match="does not contain"):
+        refine(base, schema.unordered([schema.str]))
 
 
 def test_unordered_refine_does_not_mutate_inputs():

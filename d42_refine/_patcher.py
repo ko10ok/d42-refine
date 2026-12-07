@@ -436,6 +436,12 @@ class Patcher:
     def _complete_list_elements(self, current: ListSchema, base_shape: _ListShape,
                                 patch_elements: List[Any],
                                 path: PathHolder) -> List[Any]:
+        if (base_shape.kind == "any") and patch_elements and all(
+            is_ellipsis(element) or is_as_is(element)
+            for element in patch_elements
+        ):
+            return [...]
+
         base_raw = current.props.elements if current.props.elements is not Nil else []
         base_ellipsis = {
             index for index, element in enumerate(base_raw) if is_ellipsis(element)

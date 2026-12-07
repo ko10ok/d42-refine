@@ -1,6 +1,5 @@
 from baby_steps import given, then, when
 from d42 import schema
-from d42.declaration.types import DictSchema
 from district42_exp_types.sdict import SDictSchema
 from pytest import raises
 
@@ -67,7 +66,7 @@ def test_sdict_narrow_from_dict_preserves_sdict_class():
         assert isinstance(res, SDictSchema)
 
 
-def test_sdict_base_with_dict_narrow_returns_dict_class():
+def test_sdict_base_with_dict_narrow_returns_sdict_class():
     with given:
         base = schema.sdict({"id": schema.int})
         narrow = schema.dict({"id": schema.int.min(1)})
@@ -76,8 +75,8 @@ def test_sdict_base_with_dict_narrow_returns_dict_class():
         res = refine(base, narrow)
 
     with then:
-        assert res == schema.dict({"id": schema.int.min(1)})
-        assert type(res) is DictSchema
+        assert res == schema.sdict({"id": schema.int.min(1)})
+        assert isinstance(res, SDictSchema)
 
 
 def test_sdict_refines_with_dict_schema_keeps_inputs():
@@ -91,8 +90,8 @@ def test_sdict_refines_with_dict_schema_keeps_inputs():
     with then:
         assert base == schema.sdict({"id": schema.int, "name": schema.str})
         assert narrow == schema.dict({"id": schema.int.min(1), "name": schema.str})
-        assert res == schema.dict({"id": schema.int.min(1), "name": schema.str})
-        assert type(res) is DictSchema
+        assert res == schema.sdict({"id": schema.int.min(1), "name": schema.str})
+        assert isinstance(res, SDictSchema)
 
 
 def test_sdict_dotted_refines_with_nested_dict_schema():
@@ -104,8 +103,8 @@ def test_sdict_dotted_refines_with_nested_dict_schema():
         res = refine(base, narrow)
 
     with then:
-        assert res == narrow
-        assert type(res) is DictSchema
+        assert res == schema.sdict({"a": schema.sdict({"b": schema.int.min(1)})})
+        assert isinstance(res, SDictSchema)
 
 
 def test_sdict_is_refinement_with_dict_schema():
@@ -135,8 +134,8 @@ def test_sdict_percent_dict_schema():
             disable_schema_substitution()
 
     with then:
-        assert res == narrow
-        assert type(res) is DictSchema
+        assert res == schema.sdict({"id": schema.int.min(1)})
+        assert isinstance(res, SDictSchema)
 
 
 def test_sdict_percent_patch_dict():

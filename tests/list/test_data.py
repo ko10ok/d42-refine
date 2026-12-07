@@ -114,6 +114,11 @@ def test_list_data_is_refinement_with_schema_value_in_ellipsis():
     assert is_refinement(schema.list([schema.int, ...]), [1, schema.int(2)])
 
 
+def test_list_data_with_schema_and_ellipsis_is_not_substitutable():
+    with raises(SubstitutionError):
+        refine(schema.list([schema.int, ...]), [1, schema.int(2), ...])
+
+
 @pytest.mark.parametrize(("base", "data", "error"), [
     (schema.list([schema.int, schema.str]), [1, schema.int(2)], RefinementError),
     (schema.list([schema.int]), [1, schema.int(2)], SubstitutionError),

@@ -298,3 +298,33 @@ def test_list_patch_body_can_add_elements_around_base_zone():
         schema.int,
         schema.int.min(2),
     ])
+
+
+def test_list_patch_ellipsis_on_unconstrained_base():
+    res = refine(schema.list, patch.list([...]))
+
+    assert res == schema.list([...])
+
+
+def test_list_patch_as_is_on_wildcard_base():
+    res = refine(schema.list([...]), patch.list([patch.as_is]))
+
+    assert res == schema.list([...])
+
+
+def test_list_patch_as_is_on_unconstrained_base():
+    res = refine(schema.list, patch.list([patch.as_is]))
+
+    assert res == schema.list([...])
+
+
+def test_list_patch_as_is_and_ellipsis_collapse_to_wildcard():
+    res = refine(schema.list, patch.list([patch.as_is, ...]))
+
+    assert res == schema.list([...])
+
+
+def test_list_patch_as_is_keeps_length_constraint():
+    res = refine(schema.list.len(2), patch.list([patch.as_is]))
+
+    assert res == schema.list([...]).len(2)

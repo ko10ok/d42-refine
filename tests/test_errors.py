@@ -1,4 +1,5 @@
 from d42 import schema, validate
+from d42.substitution.errors import SubstitutionError
 from pytest import raises
 
 from d42_refine import (
@@ -11,6 +12,15 @@ from d42_refine import (
     patch,
     refine,
 )
+
+
+def test_refinement_error_is_substitution_error():
+    assert issubclass(RefinementError, SubstitutionError)
+
+    with raises(SubstitutionError) as exception:
+        refine(schema.int.min(1), schema.int)
+
+    assert isinstance(exception.value, RefinementError)
 
 
 def test_patch_construction_error_is_separate_from_refinement_error():

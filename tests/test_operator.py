@@ -102,6 +102,21 @@ def test_percent_operator_does_not_change_data_substitution():
     assert res == 5
 
 
+def test_percent_operator_refines_data_with_nested_schema():
+    base = schema.list([schema.int, ...])
+
+    enable_schema_substitution()
+    try:
+        res = base % [1, {"name": schema.str("bob")}]
+    finally:
+        disable_schema_substitution()
+
+    assert res == schema.list([
+        schema.int(1),
+        schema.dict({"name": schema.str("bob")}),
+    ])
+
+
 def test_disable_schema_substitution_is_idempotent_when_disabled():
     with given:
         disable_schema_substitution()

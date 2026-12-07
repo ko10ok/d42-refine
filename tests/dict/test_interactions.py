@@ -105,5 +105,6 @@ def test_dict_with_sdict_value_refines_with_dict_narrow():
 
     res = refine(base, narrow)
 
-    assert res == narrow
+    assert res == schema.dict({"user": schema.sdict({"id": schema.int.min(1)})})
     assert type(res) is DictSchema
+    assert isinstance(res.props.keys["user"][0], SDictSchema)

@@ -102,6 +102,7 @@ def _install_sdict() -> None:
         return data
 
     setattr(Refiner, "visit_sdict", visit_sdict)
+    setattr(SDictSchema, "__d42_sdict__", True)
     setattr(SDictSchema, "__d42_prepare_data__", prepare_data)
     setattr(SDictSchema, "__d42_prepare_patch_keys__", prepare_data)
 
@@ -163,6 +164,40 @@ def _match_required(refiner: Any, base_elements: List[Any],
     if not search(0):
         return None
     return assignment
+
+
+def _match_subset(refiner: Any, base_elements: List[Any],
+                  candidates: List[Tuple[int, Any]],
+                  path: Any) -> Optional[Dict[int, int]]:
+    """Match base elements to an indexed subset of narrow elements."""
+    matching = _match_required(
+        refiner, base_elements, [element for _, element in candidates], path)
+    if matching is None:
+        return None
+    return {
+        base_index: candidates[local_index][0]
+        for base_index, local_index in matching.items()
+    }
+
+
+def _require_uniform_zones(refiner: Any, base_elements: List[Any],
+                           narrow_elements: List[Any], path: Any) -> None:
+    """Require every narrow element to satisfy every base element constraint.
+
+    Head and tail zones are unordered, so any narrow element may move into any
+    position that the base constrains. This conservative check keeps the
+    refinement sound when the narrow zone has more elements than the base one.
+    """
+    for base_element in base_elements:
+        for narrow_element in narrow_elements:
+            try:
+                refiner._refine(base_element, narrow_element, path)
+            except RefinementError:
+                raise make_refinement_error(
+                    path,
+                    "UnorderedSchema allows extra elements outside "
+                    "the base element zone",
+                ) from None
 
 
 def _with_concrete_elements(narrow: Any, concrete: List[Any]) -> Any:
@@ -248,42 +283,74 @@ def _visit_unordered(self: Any, schema: Any, *, narrow: Any, path: Any,
     base_required = base_shape.elements
 
     if narrow_shape.kind == "type":
-        if (base_shape.kind == "fixed") and (narrow_high != len(base_required)):
-            raise make_refinement_error(
-                path,
-                "UnorderedSchema with a type can not be a subset of a fixed base list",
-            )
         for base_element in base_required:
             self._refine(base_element, narrow_shape.type_schema, path)
         return self._copy(narrow)
 
-    narrow_required = narrow_shape.elements
-    matching = _match_required(self, base_required, narrow_required, path)
-    if matching is None:
-        raise make_refinement_error(
-            path,
-            "UnorderedSchema does not contain the base element constraints",
-        )
+    narrow_required = list(narrow_shape.elements)
+    narrow_count = len(narrow_required)
+    base_count = len(base_required)
+    narrow_exact = (narrow_high is not None) and (narrow_high == narrow_count)
 
-    narrow_allows_extras = narrow_high is None or narrow_high > len(narrow_required)
+    matching: Optional[Dict[int, int]] = None
     if base_shape.kind == "fixed":
-        if narrow_allows_extras or (len(narrow_required) != len(base_required)):
+        narrow_allows_extras = narrow_high is None or narrow_high > narrow_count
+        if narrow_allows_extras or (narrow_count != base_count):
             raise make_refinement_error(
                 path,
                 "UnorderedSchema allows elements that are not allowed by "
                 "the fixed base schema",
             )
-    elif base_shape.kind in ("head", "tail"):
-        if len(narrow_required) != len(base_required):
+        matching = _match_required(self, base_required, narrow_required, path)
+    elif base_shape.kind == "body":
+        matching = _match_required(self, base_required, narrow_required, path)
+    elif base_shape.kind == "head":
+        if narrow_shape.kind == "fixed":
+            if narrow_count < base_count:
+                matching = None
+            else:
+                matching = _match_subset(
+                    self, base_required,
+                    list(enumerate(narrow_required[:base_count])), path)
+        elif (narrow_shape.kind == "head") or narrow_exact:
+            if narrow_count == base_count:
+                matching = _match_required(
+                    self, base_required, narrow_required, path)
+            else:
+                _require_uniform_zones(self, base_required, narrow_required, path)
+                return self._copy(narrow)
+        else:
             raise make_refinement_error(
                 path,
                 "UnorderedSchema allows extra elements outside the base element zone",
             )
-        if narrow_allows_extras and (narrow_shape.kind != base_shape.kind):
+    elif base_shape.kind == "tail":
+        if narrow_shape.kind == "fixed":
+            if narrow_count < base_count:
+                matching = None
+            else:
+                matching = _match_subset(
+                    self, base_required,
+                    list(enumerate(narrow_required))[narrow_count - base_count:],
+                    path)
+        elif (narrow_shape.kind == "tail") or narrow_exact:
+            if narrow_count == base_count:
+                matching = _match_required(
+                    self, base_required, narrow_required, path)
+            else:
+                _require_uniform_zones(self, base_required, narrow_required, path)
+                return self._copy(narrow)
+        else:
             raise make_refinement_error(
                 path,
                 "UnorderedSchema allows extra elements outside the base element zone",
             )
+
+    if matching is None:
+        raise make_refinement_error(
+            path,
+            "UnorderedSchema does not contain the base element constraints",
+        )
 
     inverse = {narrow_index: base_index
                for base_index, narrow_index in matching.items()}
