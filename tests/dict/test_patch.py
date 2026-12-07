@@ -1,7 +1,7 @@
 from d42 import optional, schema, validate
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import PatchConstructionError, RefinementError, complete, patch, refine
 
 
 def test_dict_patch_inherits_omitted_keys():
@@ -216,3 +216,133 @@ def test_dict_patch_error_path_is_not_duplicated():
 
     message = str(exception.value)
     assert message.count("$['id']") == 1, message
+
+
+def test_patch_dict_on_any_base_adds_required_key():
+    assert complete(schema.dict, patch.dict({"a": schema.int})) == schema.dict({
+        "a": schema.int,
+    })
+
+
+def test_patch_dict_on_any_base_adds_absent_key():
+    res = complete(schema.dict, patch.dict({"a": patch.absent}))
+
+    assert "optional('a'): optional.absent" in repr(res)
+
+
+def test_patch_dict_on_any_base_adds_required_marker_key():
+    assert complete(schema.dict, patch.dict({"a": patch.required})) == schema.dict({
+        "a": schema.any,
+    })
+
+
+def test_patch_dict_on_any_base_keeps_wildcard():
+    assert complete(schema.dict, patch.dict({...: ...})) == schema.dict({...: ...})
+
+
+def test_patch_dict_on_any_base_removes_wildcard():
+    assert complete(schema.dict, patch.dict({...: patch.absent})) == schema.dict({})
+
+
+def test_patch_dict_on_any_base_rejects_as_is_key():
+    with raises(PatchConstructionError):
+        patch.dict({**patch.as_is})
+
+
+def test_patch_dict_wildcard_rejects_as_is_value():
+    with raises(PatchConstructionError):
+        patch.dict({...: patch.as_is})
+
+
+def test_patch_dict_wildcard_rejects_required_value():
+    with raises(PatchConstructionError):
+        patch.dict({...: patch.required})
+
+
+def test_patch_dict_wildcard_rejects_unsupported_value():
+    with raises(PatchConstructionError):
+        patch.dict({...: patch.int})
+
+
+def test_patch_dict_unknown_absent_key_error():
+    with raises(RefinementError, match="unknown"):
+        complete(schema.dict({"a": schema.int}), patch.dict({"b": patch.absent}))
+
+
+def test_patch_dict_unknown_required_key_error():
+    with raises(RefinementError, match="unknown"):
+        complete(schema.dict({"a": schema.int}), patch.dict({"b": patch.required}))
+
+
+def test_patch_dict_unknown_value_key_error():
+    with raises(RefinementError, match="unknown"):
+        complete(schema.dict({"a": schema.int}), patch.dict({"b": schema.int}))
+
+
+def test_patch_dict_required_key_cannot_be_removed():
+    with raises(RefinementError, match="required by the base schema"):
+        complete(schema.dict({"a": schema.int}), patch.dict({"a": patch.absent}))
+
+
+def test_patch_dict_absent_key_cannot_become_required():
+    current = refine(
+        schema.dict({optional("a"): schema.int}),
+        patch.dict({"a": patch.absent}),
+    )
+
+    with raises(RefinementError, match="forbidden by the base schema"):
+        complete(current, patch.dict({"a": patch.required}))
+
+
+def test_dict_repr_with_wildcard_and_absent_key():
+    current = refine(
+        schema.dict({...: ..., optional("a"): schema.int}),
+        patch.dict({"a": patch.absent}),
+    )
+
+    assert "optional('a'): optional.absent" in repr(current)
+
+
+def test_dict_repr_with_only_wildcard_and_absent_flag():
+    from d42.declaration.types import DictProps, DictSchema
+
+    current = DictSchema(DictProps().update(keys={...: (..., optional.absent)}))
+
+    assert repr(current) == "schema.dict({...: ...})"
+
+
+def test_patch_dict_without_keys_is_a_noop():
+    current = schema.dict({"a": schema.int})
+
+    assert complete(current, patch.dict) == current
+
+
+def test_patch_dict_empty_on_any_base_returns_any():
+    assert complete(schema.dict, patch.dict({})) == schema.dict
+
+
+def test_patch_dict_value_not_convertible_to_schema_error():
+    with raises(RefinementError, match="can not be converted"):
+        complete(schema.dict({...: ...}), patch.dict({"a": object()}))
+
+
+def test_patch_dict_absent_key_cannot_receive_value():
+    current = refine(
+        schema.dict({optional("a"): schema.int}),
+        patch.dict({"a": patch.absent}),
+    )
+
+    with raises(RefinementError, match="forbidden by the base schema"):
+        complete(current, patch.dict({"a": schema.int}))
+
+
+def test_patch_dict_wildcard_can_be_kept_on_wildcard_base():
+    current = schema.dict({...: ...})
+
+    assert complete(current, patch.dict({...: ...})) == current
+
+
+def test_patch_dict_wildcard_can_be_removed_on_wildcard_base():
+    current = schema.dict({...: ...})
+
+    assert complete(current, patch.dict({...: patch.absent})) == schema.dict({})

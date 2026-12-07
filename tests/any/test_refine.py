@@ -63,3 +63,11 @@ def test_any_value_schema_narrow_error():
 
     with when, raises(RefinementError):
         refine(base, schema.any)
+
+
+def test_any_with_branches_cannot_be_refined_with_any_value_schema():
+    with given:
+        base = schema.any(schema.int)
+
+    with when, raises(RefinementError):
+        refine(base, schema.any)

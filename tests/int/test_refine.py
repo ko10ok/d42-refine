@@ -64,3 +64,12 @@ def test_int_fixed_value_requires_narrow_value():
 
     with when, raises(RefinementError):
         refine(base, schema.int.min(3))
+
+
+def test_int_empty_range_error():
+    with given:
+        base = schema.int.min(1).max(10)
+        narrow = schema.int.min(8).max(2)
+
+    with when, raises(RefinementError, match="range is empty"):
+        refine(base, narrow)

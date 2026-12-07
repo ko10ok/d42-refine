@@ -34,3 +34,11 @@ def test_bytes_value_refinement_error():
 
     with when, raises(RefinementError):
         refine(base, schema.bytes(b"ab"))
+
+
+def test_bytes_fixed_value_requires_narrow_value():
+    with given:
+        base = schema.bytes(b"x")
+
+    with when, raises(RefinementError):
+        refine(base, schema.bytes)

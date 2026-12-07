@@ -4,7 +4,15 @@ import pytest
 from d42 import schema
 from pytest import raises
 
-from d42_refine import CombineSchema, patch, refine
+from d42_refine import (
+    CombineApplicationError,
+    CombineConstructionError,
+    CombineError,
+    CombineSchema,
+    patch,
+    refine,
+)
+from d42_refine._combine import CombineProps
 
 
 def test_combine_requires_at_least_one_condition():
@@ -87,3 +95,57 @@ def test_combine_flattens_single_condition_combine():
 
     assert isinstance(result, CombineSchema)
     assert len(result.props.types) == 2
+
+
+def test_make_combine_requires_at_least_one_condition():
+    from d42_refine._combine import make_combine
+
+    with raises(CombineConstructionError, match="at least one"):
+        make_combine([])
+
+
+def test_resolve_nested_combine_condition():
+    nested = refine.combine(schema.int.min(1), schema.int.max(5))
+
+    result = refine(schema.int, CombineSchema(CombineProps().update(types=(nested,))))
+
+    assert result == refine.combine(schema.int.min(1), schema.int.max(5))
+
+
+def test_resolve_combine_with_plain_data_condition_error():
+    combination = CombineSchema(CombineProps().update(types=(5,)))
+
+    with raises(CombineConstructionError, match="schema or patch"):
+        refine(schema.int, combination)
+
+
+def test_resolve_nested_failing_combine_propagates_combine_error():
+    nested = CombineSchema(CombineProps().update(types=(schema.int.min(1), schema.str)))
+    combination = CombineSchema(CombineProps().update(types=(nested,)))
+
+    with raises(CombineError):
+        refine(schema.int, combination)
+
+
+def test_combine_base_rejects_unsupported_narrow_condition():
+    base = refine.combine(schema.int.min(1), schema.int.max(10))
+    narrow = CombineSchema(CombineProps().update(types=(5,)))
+
+    with raises(CombineError, match="unsupported combine condition"):
+        refine(base, narrow)
+
+
+def test_combine_base_accepts_any_member_when_adding_condition():
+    base = refine.combine(schema.any, schema.any)
+
+    result = refine(base, schema.str)
+
+    assert isinstance(result, CombineSchema)
+
+
+def test_combine_base_requires_resolution_for_patch_narrow():
+    base = refine.combine(schema.int.min(1), schema.int.max(10))
+    narrow = refine.combine(patch.int.min(2), schema.int.max(8))
+
+    with raises(CombineApplicationError):
+        refine(base, narrow)

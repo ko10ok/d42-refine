@@ -5,7 +5,7 @@ from d42 import schema
 from d42.declaration.errors import DeclarationError
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, complete, patch, refine
 
 
 @pytest.mark.parametrize(("current", "patch_schema", "expected"), [
@@ -226,3 +226,37 @@ def test_list_patch_elements_inherit_length():
     res = refine(current, patch.list([..., patch.int.min(1), ...]))
 
     assert res == schema.list([..., schema.int.min(1), ...]).len(1, 5)
+
+
+def test_list_patch_type_over_fixed_base_refines_first_element():
+    res = complete(
+        schema.list([schema.int.min(1)]),
+        patch.list(schema.int.min(2)),
+    )
+
+    assert res == schema.list(schema.int.min(2))
+
+
+@pytest.mark.parametrize("base", [
+    schema.list([schema.int, ...]),
+    schema.list([..., schema.int]),
+    schema.list([..., schema.int, ...]),
+])
+def test_list_patch_may_append_elements_beyond_base_tail(base: Any):
+    res = refine(base, patch.list([schema.int, schema.int, schema.int]))
+
+    assert res == schema.list([schema.int, schema.int, schema.int])
+
+
+def test_list_patch_type_over_empty_fixed_base():
+    assert complete(schema.list([]), patch.list(schema.int)) == schema.list(schema.int)
+
+
+@pytest.mark.parametrize("base", [
+    schema.list([..., schema.int]),
+    schema.list([..., schema.int, ...]),
+])
+def test_list_patch_replaces_unmatched_tail_or_body_element(base: Any):
+    res = complete(base, patch.list([schema.str]))
+
+    assert res == schema.list([schema.str])

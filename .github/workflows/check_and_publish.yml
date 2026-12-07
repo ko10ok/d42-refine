@@ -51,11 +51,25 @@ jobs:
     - name: Install dependencies
       run: make install
     - name: Test
-      run: make coverage
+      run: make test
+
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Check out the repo
+      uses: actions/checkout@v7
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+    - name: Install dependencies
+      run: make install
+    - name: Check coverage
+      run: make check-coverage
 
   publish_pypi:
     runs-on: ubuntu-24.04
-    needs: [lint, tests]
+    needs: [lint, tests, coverage]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     permissions:
       contents: read
@@ -89,7 +103,7 @@ jobs:
 
   publish_alpha_pypi:
     runs-on: ubuntu-24.04
-    needs: [lint, tests]
+    needs: [lint, tests, coverage]
     if: github.event_name == 'workflow_dispatch' && inputs.publish_alpha
     environment: manual-gate
     permissions:

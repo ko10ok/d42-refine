@@ -1,7 +1,8 @@
 from baby_steps import given, then, when
 from d42 import schema
+from pytest import raises
 
-from d42_refine import refine
+from d42_refine import RefinementError, refine
 
 
 def test_bool_value_refinement():
@@ -13,3 +14,11 @@ def test_bool_value_refinement():
 
     with then:
         assert res == schema.bool(True)
+
+
+def test_bool_fixed_value_requires_narrow_value():
+    with given:
+        base = schema.bool(True)
+
+    with when, raises(RefinementError):
+        refine(base, schema.bool)

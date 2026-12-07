@@ -71,3 +71,17 @@ def test_combine_base_patch_error_is_combine_error():
         refine(base, patch.int(11))
 
     assert "$[1]" in str(exception.value)
+
+
+def test_refine_requires_a_schema_as_base():
+    with raises(TypeError, match="is not a schema"):
+        refine(1, schema.int)
+
+
+def test_refiner_requires_a_schema_as_base():
+    from th import PathHolder
+
+    from d42_refine import Refiner
+
+    with raises(TypeError, match="is not a schema"):
+        Refiner()._refine(1, schema.int, PathHolder())

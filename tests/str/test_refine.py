@@ -111,3 +111,28 @@ def test_str_value_refinement_error():
 
     with when, raises(RefinementError):
         refine(base, schema.str("dog"))
+
+
+def test_str_fixed_value_requires_narrow_value():
+    with given:
+        base = schema.str("x")
+
+    with when, raises(RefinementError):
+        refine(base, schema.str)
+
+
+def test_str_alphabet_must_be_preserved():
+    with given:
+        base = schema.str.alphabet("ab")
+
+    with when, raises(RefinementError):
+        refine(base, schema.str)
+
+
+def test_str_empty_length_range_error():
+    with given:
+        base = schema.str
+        narrow = schema.str.len(5, 3)
+
+    with when, raises(RefinementError, match="range is empty"):
+        refine(base, narrow)

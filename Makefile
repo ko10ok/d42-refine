@@ -1,5 +1,7 @@
 PROJECT_NAME=d42_refine
 VERSION ?= $(shell cat $(PROJECT_NAME)/version)
+PYTHON ?= python3
+COV_FAIL_UNDER ?= 95
 
 .PHONY: install
 install:
@@ -22,7 +24,10 @@ test:
 
 .PHONY: coverage
 coverage:
-	python3 -m pytest --cov --cov-report=term --cov-report=xml:$(or $(COV_REPORT_DEST),coverage.xml)
+	$(PYTHON) -m pytest --cov --cov-report=term --cov-report=xml:$(or $(COV_REPORT_DEST),coverage.xml) --cov-fail-under=$(COV_FAIL_UNDER)
+
+.PHONY: check-coverage
+check-coverage: coverage
 
 .PHONY: check-types
 check-types:
@@ -53,6 +58,10 @@ lint-in-docker:
 .PHONY: test-in-docker
 test-in-docker:
 	docker run -v `pwd`:/tmp/app -w /tmp/app python:$(or $(PYTHON_VERSION),3.12) make install test
+
+.PHONY: coverage-in-docker
+coverage-in-docker:
+	docker run -v `pwd`:/tmp/app -w /tmp/app python:$(or $(PYTHON_VERSION),3.12) make install check-coverage
 
 .PHONY: all-in-docker
 all-in-docker:

@@ -100,3 +100,14 @@ def test_percent_operator_does_not_change_data_substitution():
         disable_schema_substitution()
 
     assert res == 5
+
+
+def test_disable_schema_substitution_is_idempotent_when_disabled():
+    with given:
+        disable_schema_substitution()
+
+    with when:
+        disable_schema_substitution()
+
+    with then:
+        assert not is_enabled()
