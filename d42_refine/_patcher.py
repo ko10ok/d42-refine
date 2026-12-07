@@ -18,7 +18,7 @@ from d42.declaration.types import (
     UUID4Schema,
     optional,
 )
-from d42.utils import from_native, is_ellipsis
+from d42.utils import is_ellipsis
 from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
@@ -35,6 +35,7 @@ from ._refiner import (
     _list_shape,
     _ListShape,
     _unwrap_alias,
+    _value_to_schema,
 )
 
 __all__ = ("Patcher", "complete",)
@@ -224,12 +225,8 @@ class Patcher:
         return _refiner._apply_data(current, value, path)
 
     def _value_schema(self, value: Any) -> GenericSchema:
-        if isinstance(value, Patch):
-            return value.schema
-        if isinstance(value, Schema):
-            return value
         try:
-            return from_native(value)
+            return _value_to_schema(value)
         except ValueError:
             raise make_refinement_error(
                 PathHolder(),

@@ -64,6 +64,19 @@ def _is_any_schema(schema: GenericSchema) -> bool:
     return isinstance(schema, AnySchema) and (schema.props.types is Nil)
 
 
+def _value_to_schema(value: Any) -> GenericSchema:
+    """Return the schema for a data value.
+
+    Native values are delegated to :func:`d42.utils.from_native` so that the
+    result follows the same conversion rules as d42 substitution.
+    """
+    if isinstance(value, Patch):
+        return value.schema
+    if isinstance(value, Schema):
+        return value
+    return from_native(value)
+
+
 def _key_mode(flag: Any) -> str:
     if is_absent(flag):
         return "absent"
@@ -244,7 +257,7 @@ class Refiner:
             if key not in result:
                 if not has_wildcard:
                     raise SubstitutionError(f"Unknown key {key!r}")
-                result[key] = (self._data_schema(value), False)
+                result[key] = (_value_to_schema(value), False)
                 continue
 
             base_value, base_flag = result[key]
@@ -271,13 +284,6 @@ class Refiner:
             )
 
         return base.__class__(base.props.update(keys=result))
-
-    def _data_schema(self, value: Any) -> GenericSchema:
-        if isinstance(value, Patch):
-            return value.schema
-        if isinstance(value, Schema):
-            return value
-        return from_native(value)
 
     def _apply_list_data(self, base: ListSchema, data: List[Any],
                          path: PathHolder) -> ListSchema:
@@ -306,7 +312,7 @@ class Refiner:
             return base.__class__(base.props.update(elements=elements, type=Nil))
 
         if shape.kind == "any":
-            elements = [self._data_schema(value) for value in data]
+            elements = [_value_to_schema(value) for value in data]
             return base.__class__(base.props.update(elements=elements, type=Nil))
 
         return self._apply_ellipsis_list_data(base, shape, data, path)
@@ -323,14 +329,14 @@ class Refiner:
                 self._apply_value(base_elements[index], data[index], _child(path, index))
                 for index in range(base_count)
             ]
-            elements.extend(self._data_schema(value) for value in data[base_count:])
+            elements.extend(_value_to_schema(value) for value in data[base_count:])
             return base.__class__(base.props.update(elements=elements, type=Nil))
 
         if shape.kind == "tail":
             if len(data) < base_count:
                 return cast(ListSchema, substitute(base, data))
             offset = len(data) - base_count
-            elements = [self._data_schema(value) for value in data[:offset]]
+            elements = [_value_to_schema(value) for value in data[:offset]]
             elements.extend(
                 self._apply_value(base_elements[index], data[offset + index],
                                   _child(path, offset + index))
@@ -352,10 +358,10 @@ class Refiner:
                 ]
             except (RefinementError, SubstitutionError):
                 continue
-            elements = [self._data_schema(value) for value in data[:offset]]
+            elements = [_value_to_schema(value) for value in data[:offset]]
             elements.extend(refined)
             elements.extend(
-                self._data_schema(value)
+                _value_to_schema(value)
                 for value in data[offset + base_count:]
             )
             return base.__class__(base.props.update(elements=elements, type=Nil))

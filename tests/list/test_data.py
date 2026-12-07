@@ -89,6 +89,15 @@ def test_data_refinement_supports_ellipsis():
         [1, patch.int.min(2)],
         schema.list([schema.int(1), schema.int.min(2)]),
     ),
+    (
+        schema.list([schema.int, ...]),
+        [schema.int(0), [2, 3], {"a": 4}],
+        schema.list([
+            schema.int(0),
+            schema.list([schema.int(2), schema.int(3)]),
+            schema.dict({"a": schema.int(4)}),
+        ]),
+    ),
 ])
 def test_list_data_refinement_with_schema_values(base: Any, data: Any, expected: Any):
     with given:
