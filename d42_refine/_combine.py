@@ -95,7 +95,9 @@ class MultipleConditionsSchema(Schema[MultipleConditionsProps]):
     def __d42_generate__(self, generator: Any, **kwargs: Any) -> Any:
         _ensure_resolved(self)
         raise NotImplementedError(
-            "MultipleConditionsSchema supports validation only and can not generate values"
+            "MultipleConditionsSchema does not support fake or ~: "
+            "it supports validation and substitution only, and multiple "
+            "conditions may have no common value to generate"
         )
 
 

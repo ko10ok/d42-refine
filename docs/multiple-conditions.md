@@ -149,6 +149,8 @@ conditions % schema.str
   schema.int & schema.str
   # => built successfully, but no value can be both an int and a str
   ```
-- `fake` and `~MultipleConditionsSchema` are not supported and raise `NotImplementedError`.
+- `fake` and `~MultipleConditionsSchema` are not supported and raise
+  `NotImplementedError`, including when a condition set is nested inside another
+  schema (for example in a dict or list).
 - Validation always checks every condition and reports all failures, regardless
   of order. Order is significant only for equality and representation.

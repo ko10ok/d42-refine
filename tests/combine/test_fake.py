@@ -10,7 +10,7 @@ def test_fake_standalone_combine_with_schema_conditions_raises():
         schema.str.contains("a"),
     )
 
-    with raises(NotImplementedError, match="validation"):
+    with raises(NotImplementedError, match="does not support fake"):
         fake(combination)
 
 
@@ -30,7 +30,7 @@ def test_fake_combine_raises():
         schema.str.contains("a"),
     ))
 
-    with raises(NotImplementedError, match="validation"):
+    with raises(NotImplementedError, match="does not support fake"):
         fake(combination)
 
 
@@ -40,5 +40,5 @@ def test_invert_combine_raises():
         schema.str.contains("a"),
     ))
 
-    with raises(NotImplementedError, match="validation"):
+    with raises(NotImplementedError, match="does not support fake or ~"):
         ~combination

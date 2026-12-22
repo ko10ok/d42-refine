@@ -127,7 +127,8 @@ schema.int % 5  # schema.int(5)
   condition during resolution. Substitution and patches apply to every
   member. Refining a resolved condition set with a same-kind schema adds a
   condition (a wider one is a no-op); an incompatible kind raises
-  `EveryError`. `fake` is not supported.
+  `EveryError`. `fake` is not supported, including for schemas that contain a
+  condition set.
 - Aliases are preserved.
 - No implicit cross-type coercion: `bool` is not `int`, `int` is not `float`,
   `date` is not `datetime`, `str` is not `bytes`.

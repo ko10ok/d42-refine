@@ -305,8 +305,14 @@ Chained `&` needs no parentheses: `a & b & c`.
 
 - `every` returns a `MultipleConditionsSchema` that supports validation, not value
   generation. `fake(...)` raises `NotImplementedError`, even after applying the
-  condition set to a base. Use `validate` or substitution instead. A single
-  condition collapses to itself and keeps its normal behavior.
+  condition set to a base and even when it is nested inside another schema
+  (for example in a dict or list). Use `validate` or substitution instead. A
+  single condition collapses to itself and keeps its normal behavior.
+
+  ```python
+  conditions = refine.every(schema.str.len(3), schema.str.contains("a"))
+  fake(schema.dict({"name": conditions}))  # raises NotImplementedError
+  ```
 - A standalone `Patch` is not a schema, so `fake(patch.int.min(1))` raises
   `TypeError`. Apply it with `refine` first:
 
