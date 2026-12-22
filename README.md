@@ -8,10 +8,13 @@
 from d42 import schema
 from d42_refine import refine
 
-base = schema.int.min(1) | schema.str.len(3)
+named_user = schema.dict({"name": schema.str})
+anonymous_user = schema.dict({"id": schema.int.min(1)})
 
-refine(base, schema.str.len(3))
-# => schema.str.len(3)
+base = schema.any(named_user, anonymous_user)
+
+refine(base, named_user)
+# => schema.dict({"name": schema.str})
 ```
 
 `refine(base, narrow_schema)` treats the second argument as a complete schema.
