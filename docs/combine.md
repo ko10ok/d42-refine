@@ -6,8 +6,7 @@ This is useful when no single d42 schema can express the intersection.
 
 The `&` operator is shorthand for `refine.every(left, right)` and works with
 schemas, patches, and mixed operands. It is always enabled when `d42_refine`
-is imported. `combine(...)` and `refine.combine(...)` remain available as
-deprecated aliases for `every`.
+is imported.
 
 ```python
 from d42 import schema, validate
@@ -63,10 +62,10 @@ completed with the base first, so it inherits omitted properties.
 base = schema.str.len(5, 10)
 
 base % (schema.str.len(7) & patch.str.contains("a"))
-# schema.str.len(7) is complete, patch.str.contains("a") inherits len(5, 10)
+# => schema.str.len(7) is complete, patch.str.contains("a") inherits len(5, 10)
 
 base % (schema.str.len(7) & schema.str.contains("a"))
-# RefinementError: schema.str.contains("a") also allows shorter strings
+# raises RefinementError: schema.str.contains("a") also allows shorter strings
 ```
 
 This is the same rule as `refine(base, condition)`: schemas are complete,
@@ -80,10 +79,10 @@ result = schema.str % (
 )
 
 validate(result, "xy")
-# Value at _ does not satisfy all combined schemas:
-#   Schema 1: ...
-#   Schema 2: ...
-#   Schema 3: ...
+# => Value at _ does not satisfy all combined schemas:
+#      Schema 1: ...
+#      Schema 2: ...
+#      Schema 3: ...
 ```
 
 Only failing conditions are printed; numbering follows the original condition
@@ -93,7 +92,7 @@ index.
 
 ```python
 schema.str("abc") % (patch.str.len(3) & patch.str.contains("d"))
-# RefinementError: $[1]: ...
+# raises RefinementError: $[1]: ...
 ```
 
 ### Patches apply to every member
@@ -102,7 +101,7 @@ schema.str("abc") % (patch.str.len(3) & patch.str.contains("d"))
 combination = schema.int % (schema.int.min(1) & schema.int.max(10))
 
 combination % patch.int(5)
-# the pinned value 5 must satisfy both members
+# => the pinned value 5 must satisfy both members
 ```
 
 Substitution works the same way: the value is substituted into every member.
@@ -118,13 +117,13 @@ intersection.
 combination = schema.int % (schema.int.min(1) & schema.int.max(10))
 
 combination % schema.int.min(5).max(8)
-# the accepted range becomes 5..8
+# => accepted range 5..8
 
 combination % schema.int
-# unchanged: 1..10
+# => unchanged: 1..10
 
 combination % schema.str
-# EveryError: incompatible schema kind
+# raises EveryError: incompatible schema kind
 ```
 
 ## Things to know
@@ -135,13 +134,20 @@ combination % schema.str
 - `refine.every()` with no conditions or invalid conditions raises
   `EveryConditionError` (a `ValueError` and `TypeError`).
 - A resolved combination that can not be narrowed raises `EveryError` (a
-  `RefinementError`). The old `CombineError`,
-  `CombineConstructionError`, and `CombineApplicationError` names remain
-  available as aliases.
+  `RefinementError`).
 - `patch.as_is`, `patch.absent`, `patch.required`, and raw data are rejected as
   conditions.
-- Empty intersections are allowed at construction time; they are not detected
-  eagerly.
+- Compatibility and overlap of conditions are the user's responsibility. Empty
+  intersections and incompatible kinds are allowed at construction time and are
+  not detected eagerly:
+
+  ```python
+  schema.int.min(10) & schema.int.max(5)
+  # => built successfully, but no value satisfies both conditions
+
+  schema.int & schema.str
+  # => built successfully, but no value can be both an int and a str
+  ```
 - `fake` and `~CombineSchema` are not supported and raise `NotImplementedError`.
 - Validation always checks every condition and reports all failures, regardless
   of order. Order is significant only for equality and representation.

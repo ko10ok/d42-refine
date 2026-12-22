@@ -137,10 +137,10 @@ Equal nested leaves work; narrowing them does not:
 
 ```python
 schema.dict({"x": custom(1)}) % schema.dict({"x": custom(1)})
-# schema.dict({"x": custom(1)})
+# => schema.dict({"x": custom(1)})
 
 schema.dict({"x": custom(1)}) % schema.dict({"x": custom(2)})
-# RefinementError: $['x']: ...
+# raises RefinementError: $['x']: ...
 ```
 
 ### `any`
@@ -157,7 +157,7 @@ custom(1) % schema.any(custom(1))  # custom(1)
 `RefinementError`, even if the type overrides `__accept__`:
 
 ```python
-custom(1) % custom(2)  # RefinementError: $: ...
+custom(1) % custom(2)  # raises RefinementError: $: ...
 ```
 
 ### Raw data
@@ -192,6 +192,6 @@ defines a hook.
 
 ```python
 BaseSchema() % NarrowSchema()
-# BaseSchema.__d42_refine__ runs
+# => BaseSchema.__d42_refine__ runs
 # NarrowSchema.__d42_refine_base__ is skipped
 ```

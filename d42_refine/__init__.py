@@ -1,11 +1,8 @@
 from pathlib import Path
 
 from . import _representation  # noqa: F401
-from ._combine import CombineSchema, combine, every
+from ._combine import CombineSchema, every
 from ._errors import (
-    CombineApplicationError,
-    CombineConstructionError,
-    CombineError,
     EveryApplicationError,
     EveryConditionError,
     EveryError,
@@ -18,12 +15,8 @@ from ._patch import Patch, patch
 from ._refiner import Refiner, is_refinement, refine
 
 setattr(refine, "every", every)
-setattr(refine, "combine", combine)
 
 __all__ = (
-    "CombineApplicationError",
-    "CombineConstructionError",
-    "CombineError",
     "CombineSchema",
     "EveryApplicationError",
     "EveryConditionError",
@@ -32,7 +25,6 @@ __all__ = (
     "PatchConstructionError",
     "Refiner",
     "RefinementError",
-    "combine",
     "every",
     "disable_schema_substitution",
     "enable_schema_substitution",

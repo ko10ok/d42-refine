@@ -25,7 +25,6 @@ from d42_refine import (
     PatchConstructionError,
     RefinementError,
     Refiner,
-    combine,
     every,
     disable_schema_substitution,
     enable_schema_substitution,
@@ -48,8 +47,7 @@ from d42_refine import (
   into a `CombineSchema` whose value must satisfy every condition. One
   condition collapses to itself; nested combinations are flattened. `&` works
   for schemas, patches, and mixed operands and is always enabled when
-  `d42_refine` is imported. `combine(...)` / `refine.combine(...)` are
-  deprecated aliases for `every`.
+  `d42_refine` is imported.
 - `patch.int`, `patch.float`, `patch.str`, `patch.bytes`, `patch.bool`,
   `patch.none`, `patch.date`, `patch.datetime`, `patch.uuid4`, `patch.list`,
   `patch.dict`, `patch.any` — partial schemas. `patch.custom(schema_instance)`
@@ -72,8 +70,6 @@ from d42_refine import (
   Subclass of `EveryError`, `ValueError`, and `TypeError`.
 - `EveryApplicationError` — an unresolved combination is validated,
   substituted, or faked. Subclass of `EveryError` and `TypeError`.
-- `CombineError`, `CombineConstructionError`, and `CombineApplicationError`
-  are compatibility aliases for the corresponding `Every*` errors.
 - `enable_schema_substitution()` — enables `schema % schema` and
   `schema % patch`. Off by default; stays enabled globally until
   `disable_schema_substitution()`.
@@ -91,16 +87,16 @@ refine(
     schema.dict({"id": schema.int, "name": schema.str}),
     schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)}),
 )
-# schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
+# => schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
 
 schema.dict({"id": schema.int.min(1).max(100), "name": schema.str}) % patch.dict({"id": patch.int.max(10)})
-# schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+# => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 
 schema.dict({"id": schema.int.min(1), "name": schema.str}) % schema.dict({**patch.as_is, "id": schema.int.min(1).max(10)})
-# schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+# => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 
 schema.str % schema.any(schema.str("3"), schema.str("4"))
-# schema.any(schema.str("3"), schema.str("4"))
+# => schema.any(schema.str("3"), schema.str("4"))
 
 schema.int % 5  # schema.int(5)
 ```

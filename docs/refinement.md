@@ -20,10 +20,10 @@ from d42_refine import RefinementError, refine
 
 ```python
 schema.int.min(1).max(10) % schema.int.min(3).max(8)
-# schema.int.min(3).max(8)
+# => schema.int.min(3).max(8)
 
 schema.float.min(1.0).max(10.0) % schema.float.min(2.0).max(8.0)
-# schema.float.min(2.0).max(8.0)
+# => schema.float.min(2.0).max(8.0)
 ```
 
 ### Pin a concrete value
@@ -37,37 +37,37 @@ schema.str.len(3) % schema.str("abc")  # schema.str("abc")
 
 ```python
 schema.int.min(1).max(10) % schema.int.min(0)
-# RefinementError: $: ...
+# raises RefinementError: $: ...
 ```
 
 ### Narrow strings and bytes
 
 ```python
 schema.str.len(1, 10) % schema.str.len(3, 5)
-# schema.str.len(3, 5)
+# => schema.str.len(3, 5)
 
 schema.str.contains("cat") % schema.str.contains("cat and dog")
-# schema.str.contains("cat and dog")
+# => schema.str.contains("cat and dog")
 
 schema.str.alphabet("abcdef") % schema.str.alphabet("abc")
-# schema.str.alphabet("abc")
+# => schema.str.alphabet("abc")
 
 schema.bytes.len(1, 10) % schema.bytes.len(3, 5)
-# schema.bytes.len(3, 5)
+# => schema.bytes.len(3, 5)
 ```
 
 ### Refine dicts recursively
 
 ```python
 schema.dict({"id": schema.int, "name": schema.str}) % schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
-# schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
+# => schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
 ```
 
 ### Omitted optional keys become absent
 
 ```python
 schema.dict({"id": schema.int, optional("deleted_at"): schema.str}) % schema.dict({"id": schema.int.min(1)})
-# schema.dict({"id": schema.int.min(1)})
+# => schema.dict({"id": schema.int.min(1)})
 ```
 
 List the key explicitly in `narrow` to keep it:
@@ -77,17 +77,17 @@ schema.dict({"id": schema.int, optional("deleted_at"): schema.str}) % schema.dic
         "id": schema.int.min(1),
         optional("deleted_at"): schema.str,
     })
-# schema.dict({"id": schema.int.min(1), optional("deleted_at"): schema.str})
+# => schema.dict({"id": schema.int.min(1), optional("deleted_at"): schema.str})
 ```
 
 ### Refine lists
 
 ```python
 schema.list([schema.int, schema.str]) % schema.list([schema.int.min(1), schema.str.len(2)])
-# schema.list([schema.int.min(1), schema.str.len(2)])
+# => schema.list([schema.int.min(1), schema.str.len(2)])
 
 schema.list.len(1, 5) % schema.list.len(2, 3)
-# schema.list.len(2, 3)
+# => schema.list.len(2, 3)
 ```
 
 An empty list is a valid narrowing of a typed list:
@@ -100,10 +100,10 @@ schema.list(schema.int) % schema.list.len(0)  # schema.list.len(0)
 
 ```python
 schema.any(schema.int, schema.str) % schema.any(schema.int.min(1), schema.str.len(2))
-# schema.any(schema.int.min(1), schema.str.len(2))
+# => schema.any(schema.int.min(1), schema.str.len(2))
 
 schema.str % schema.any(schema.str("3"))
-# schema.str("3") — a single branch is collapsed
+# => schema.str("3") — a single branch is collapsed
 ```
 
 An incompatible branch raises `RefinementError`.
@@ -114,7 +114,7 @@ An incompatible branch raises `RefinementError`.
 
 ```python
 schema.dict({"id": schema.int}) % {"id": 1}
-# schema.dict({"id": schema.int(1)}) — same as d42.substitution.substitute(...)
+# => schema.dict({"id": schema.int(1)}) — same as d42.substitution.substitute(...)
 ```
 
 Dispatch happens at every level: schema leaves inside nested data are refined,
@@ -122,7 +122,7 @@ not treated as raw data.
 
 ```python
 schema.dict({"id": schema.int.min(1)}) % {"id": schema.int.min(1).max(10)}
-# schema.dict({"id": schema.int.min(1).max(10)})
+# => schema.dict({"id": schema.int.min(1).max(10)})
 ```
 
 ### Aliases are preserved
@@ -131,23 +131,23 @@ schema.dict({"id": schema.int.min(1)}) % {"id": schema.int.min(1).max(10)}
 base = schema.dict({"id": schema.alias("UserId", schema.int.min(1))})
 
 base % schema.dict({"id": schema.int.min(10)})
-# schema.dict({"id": schema.alias("UserId", schema.int.min(10))})
+# => schema.dict({"id": schema.alias("UserId", schema.int.min(10))})
 ```
 
 ### Types do not coerce
 
 ```python
-schema.int % schema.bool          # RefinementError
-schema.int % schema.float         # RefinementError
-schema.date % schema.datetime     # RefinementError
-schema.str % schema.bytes         # RefinementError
+schema.int % schema.bool          # raises RefinementError
+schema.int % schema.float         # raises RefinementError
+schema.date % schema.datetime     # raises RefinementError
+schema.str % schema.bytes         # raises RefinementError
 ```
 
 ### Errors carry the path
 
 ```python
 schema.dict({"user": schema.dict({"id": schema.int.min(1)})}) % schema.dict({"user": schema.dict({"id": schema.int.min(0)})})
-# RefinementError: $['user']['id']: ...
+# raises RefinementError: $['user']['id']: ...
 ```
 
 ### `%` operator
@@ -169,10 +169,10 @@ Containment of different regexes is undecidable, so `d42-refine` raises
 
 ```python
 schema.str.regex(r"^[a-z]+$") % schema.str.regex(r"^[a-z]+$")
-# schema.str.regex(r"^[a-z]+$")
+# => schema.str.regex(r"^[a-z]+$")
 
 schema.str.regex(r"^[a-z]+$") % schema.str.regex(r"^[0-9]+$")
-# RefinementError
+# raises RefinementError
 ```
 
 ### Custom types

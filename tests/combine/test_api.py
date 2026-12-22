@@ -9,8 +9,6 @@ from d42_refine import (
     EveryApplicationError,
     EveryConditionError,
     EveryError,
-    combine,
-    every,
     patch,
     refine,
 )
@@ -89,11 +87,6 @@ def test_every_is_exported():
 
     assert exported is source
     assert refine.every is source
-
-
-def test_combine_is_alias_for_every():
-    assert combine is every
-    assert refine.combine is every
 
 
 def test_combine_single_nested_combine_collapses():

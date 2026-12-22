@@ -20,9 +20,7 @@ from ._patch import Patch, is_as_is
 __all__ = (
     "CombineProps",
     "CombineSchema",
-    "CombineValidationError",
     "EveryValidationError",
-    "combine",
     "every",
     "make_combine",
     "refine_combine_base",
@@ -48,9 +46,6 @@ class EveryValidationError(SchemaMismatchValidationError):
             "does not satisfy all combined schemas",
             1,
         )
-
-
-CombineValidationError = EveryValidationError
 
 
 class CombineSchema(Schema[CombineProps]):
@@ -159,10 +154,6 @@ def every(*conditions: Any) -> Any:
             )
 
     return make_combine(flattened)
-
-
-# Deprecated compatibility alias.
-combine = every
 
 
 def _resolve_condition(refiner: Any, base: GenericSchema, condition: Any,

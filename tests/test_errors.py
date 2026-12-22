@@ -44,14 +44,6 @@ def test_patch_application_error_is_refinement_error():
     assert not isinstance(exception.value, PatchConstructionError)
 
 
-def test_legacy_combine_error_names_are_aliases():
-    from d42_refine import CombineApplicationError, CombineConstructionError, CombineError
-
-    assert CombineError is EveryError
-    assert CombineConstructionError is EveryConditionError
-    assert CombineApplicationError is EveryApplicationError
-
-
 def test_combine_construction_errors_are_separate():
     with raises(EveryConditionError):
         every()

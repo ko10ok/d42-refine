@@ -12,7 +12,7 @@ from d42 import schema
 from d42_refine import refine
 
 schema.numeric.min(1).max(10) % schema.numeric.min(5).max(10)
-# schema.numeric.min(5).max(10)
+# => schema.numeric.min(5).max(10)
 ```
 
 ## numeric
@@ -22,10 +22,10 @@ schema.numeric.min(1).max(10) % schema.numeric.min(5).max(10)
 
 ```python
 schema.numeric.min(1) % schema.numeric("5")
-# schema.numeric("5")
+# => schema.numeric("5")
 
 schema.numeric.min(1) % schema.numeric.min(0)
-# RefinementError: $: ...
+# raises RefinementError: $: ...
 ```
 
 Raw data is ordinary d42 substitution:
@@ -41,10 +41,10 @@ and dotted keys in raw data. Results keep the `SDictSchema` class.
 
 ```python
 schema.sdict({"user.name": schema.str}) % schema.sdict({"user.name": schema.str.len(2)})
-# schema.sdict({"user.name": schema.str.len(2)})
+# => schema.sdict({"user.name": schema.str.len(2)})
 
 schema.sdict({"user.id": schema.int}) % {"user.id": 5}
-# schema.sdict({"user.id": schema.int(5)})
+# => schema.sdict({"user.id": schema.int(5)})
 ```
 
 ## unordered
@@ -55,10 +55,10 @@ rejected rather than guessed.
 
 ```python
 schema.unordered([schema.int, schema.str]) % schema.unordered([schema.str.len(2), schema.int.min(1)])
-# schema.unordered([schema.str.len(2), schema.int.min(1)])
+# => schema.unordered([schema.str.len(2), schema.int.min(1)])
 
 schema.unordered([..., schema.int, ...]) % schema.unordered([schema.int.min(1), schema.str])
-# schema.unordered([schema.int.min(1), schema.str])
+# => schema.unordered([schema.int.min(1), schema.str])
 ```
 
 ## Patches
@@ -71,13 +71,13 @@ import district42_exp_types.sdict  # noqa: F401
 from d42_refine import patch
 
 schema.sdict({"id": schema.int}) % patch.sdict({"id": patch.int.min(1)})
-# schema.sdict({"id": schema.int.min(1)})
+# => schema.sdict({"id": schema.int.min(1)})
 ```
 
 Without registration:
 
 ```python
 patch.numeric
-# PatchConstructionError: patch.numeric is unavailable:
-# district42_exp_types.numeric is not imported/registered. ...
+# raises PatchConstructionError: patch.numeric is unavailable:
+#      district42_exp_types.numeric is not imported/registered. ...
 ```

@@ -4,9 +4,6 @@ from d42.substitution.errors import SubstitutionError
 from th import PathHolder
 
 __all__ = (
-    "CombineApplicationError",
-    "CombineConstructionError",
-    "CombineError",
     "EveryApplicationError",
     "EveryConditionError",
     "EveryError",
@@ -39,12 +36,6 @@ class EveryConditionError(EveryError, ValueError, TypeError):
 
 class EveryApplicationError(EveryError, TypeError):
     """Raised when an unresolved ``every`` condition is used outside refine."""
-
-
-# Backwards-compatible names from when ``every`` was called ``combine``.
-CombineError = EveryError
-CombineConstructionError = EveryConditionError
-CombineApplicationError = EveryApplicationError
 
 
 def format_path(path: PathHolder) -> str:

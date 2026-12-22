@@ -11,13 +11,12 @@ from d42_refine import refine
 base = schema.int.min(1) | schema.str.len(3)
 
 refine(base, schema.str.len(3))
-# schema.str.len(3)
+# => schema.str.len(3)
 ```
 
 `refine(base, narrow_schema)` treats the second argument as a complete schema.
 
-2. Or refine checks in place, including a nested field with several
-   `contains`:
+2. Or refine checks in place, including a nested field:
 
 ```python
 from d42 import schema
@@ -26,9 +25,9 @@ from d42_refine import patch, refine
 base = schema.dict({"user": schema.str})
 
 base % patch.dict({
-    "user": patch.str.contains("user") & patch.str.contains("@"),
+    "user": patch.str.contains("@"),
 })
-# user must contain both "user" and "@"
+# => user must contain "@"
 ```
 
 `refine(base, narrow_patch)` uses `base` as the base and inherits omitted
@@ -45,6 +44,14 @@ substitution work as usual.
 pip install d42-refine
 ```
 
+### `%` is enabled globally
+
+The examples assume schema substitution is already enabled globally. Enable it
+once in your test setup, for example in `vedro.config.py`, by calling
+`enable_schema_substitution()` from `d42_refine`. Call
+`disable_schema_substitution()` to restore the default. `schema % value` always
+remains ordinary d42 substitution.
+
 ### Narrow a schema
 
 ```python
@@ -54,7 +61,7 @@ from d42_refine import refine
 base = schema.dict({"id": schema.int, "name": schema.str})
 
 base % schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
-# schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
+# => schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
 ```
 
 ### Patch only what changes
@@ -70,97 +77,15 @@ base = schema.dict({
 base % patch.dict({
     "id": patch.int.max(10),
 })
-# schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+# => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 ```
 
-### Combine independent conditions
-
-Narrow by combining independent conditions that cannot be expressed by one d42
-schema.
-
-```python
-base = schema.str
-
-base % refine.every(
-    schema.str.len(10),
-    schema.str.contains("a"),
-    schema.str.contains("b"),
-)
-# refine.every(schema.str.len(10), schema.str.contains('a'), schema.str.contains('b'))
-```
-
-## The useful bits
+## Core usage
 
 ```python
 from d42 import schema
 from d42_refine import patch, refine
 ```
-
-### A patch inherits what you omit from the base
-
-Omitted scalar, list, and dict properties are taken from the base (the current
-schema), then the completed result is checked for widening.
-
-```python
-base = schema.int.min(1).max(100)
-base % patch.int.max(10)
-# schema.int.min(1).max(10)
-
-base = schema.dict({"id": schema.int.min(1), "name": schema.str})
-base % patch.dict({"id": patch.int.max(10)})
-# schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
-```
-
-Use `patch.absent` to remove an optional key and `patch.required` to require an
-existing optional key.
-
-### Schemas are complete, patches are partial
-
-A schema used with `refine` or inside `refine.every` is treated as a full
-schema and must be a narrower schema on its own. A patch inherits omitted
-properties from the base. The same rule applies recursively: a plain schema
-nested inside a patch is complete, while a nested `patch.*` stays partial.
-
-```python
-base = schema.str.len(5, 10)
-base % patch.str.contains("a")
-# schema.str.contains('a').len(5, 10)
-
-base % (schema.str.len(7) & patch.str.contains("a"))
-```
-
-### `refine.every` keeps conditions independent
-
-Use it when several narrowing conditions cannot be expressed by one d42 schema.
-Every condition is resolved against the same base. The `&` operator is
-shorthand for combining schemas or patches and is always enabled when
-`d42_refine` is imported; `combine` remains a deprecated alias for `every`.
-
-```python
-base = schema.str
-base % (schema.str.contains("a") & schema.str.contains("b"))
-```
-
-### `patch.as_is` keeps the current piece for a schema
-
-Use it for list positions and length bounds. In `schema.dict`, expand it to
-keep every base key while replacing only some of them.
-
-```python
-base = schema.str.len(1, 500)
-base % patch.str.len(4, patch.as_is)
-# schema.str.len(4, 500)
-
-base = schema.dict({"id": schema.int.min(1), "name": schema.str})
-base % schema.dict({
-    **patch.as_is,
-    "id": schema.int.min(1).max(10),
-})
-# schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
-```
-
-`patch.as_is` is not used inside `patch.dict`: omitted keys are inherited
-automatically.
 
 ### Only narrower or equal schemas
 
@@ -169,7 +94,7 @@ allow values outside the first one, refinement is rejected.
 
 ```python
 base = schema.int.min(1)
-base % schema.int  # RefinementError
+base % schema.int  # raises RefinementError
 ```
 
 Datetime bounds are compared as values:
@@ -179,16 +104,15 @@ from datetime import datetime
 
 base = schema.datetime.min(datetime(2024, 1, 1))
 base % schema.datetime.min(datetime(2024, 2, 1))
-# schema.datetime.min(datetime(2024, 2, 1))
+# => schema.datetime.min(datetime(2024, 2, 1))
 
 base % schema.datetime.min(datetime(2023, 1, 1))
-# RefinementError
+# raises RefinementError
 ```
 
-### `%` is enabled globally
-
-The examples assume schema substitution is already enabled globally, for
-example in the Vedro config. `schema % value` remains ordinary d42 substitution.
+`RefinementError` covers narrowing failures and points at the failing path, for
+example `$['user']['id']`. Patch construction failures raise
+`PatchConstructionError`.
 
 ### Data means substitution
 
@@ -198,27 +122,99 @@ leaves inside nested data are still refined rather than converted to data.
 ```python
 base = schema.dict({"id": schema.int.min(1)})
 base % {"id": 1}
-# schema.dict({"id": schema.int(1).min(1)})
+# => schema.dict({"id": schema.int(1).min(1)})
 
 base % {"id": schema.int.min(1).max(10)}
-# schema.dict({"id": schema.int.min(1).max(10)})
+# => schema.dict({"id": schema.int.min(1).max(10)})
 ```
 
-### Errors carry the path
+### A patch inherits what you omit from the base
 
-A nested mismatch points at the exact key or index.
+Schemas are complete, patches are partial. A schema used with `refine` or
+inside `refine.every` must be a narrower schema on its own. A patch inherits
+omitted scalar, list, and dict properties from the base (the current schema),
+then the completed result is checked for widening. The same rule applies
+recursively: a plain schema nested inside a patch is complete, while a nested
+`patch.*` stays partial.
 
 ```python
-base = schema.dict({"user": schema.dict({"id": schema.int.min(1)})})
+base = schema.int.min(1).max(100)
+base % patch.int.max(10)
+# => schema.int.min(1).max(10)
 
-base % schema.dict({"user": schema.dict({"id": schema.int.min(0)})})
-# RefinementError: $['user']['id']: ...
+base = schema.dict({"id": schema.int.min(1), "name": schema.str})
+base % patch.dict({"id": patch.int.max(10)})
+# => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+
+base = schema.str.len(5, 10)
+base % patch.str.contains("a")
+# => schema.str.contains('a').len(5, 10)
 ```
 
-`RefinementError` covers narrowing failures. Patch construction failures raise
-`PatchConstructionError`, and combinations use `EveryError`,
-`EveryConditionError`, and `EveryApplicationError`. Legacy `CombineError`,
-`CombineConstructionError`, and `CombineApplicationError` names remain aliases.
+Use `patch.absent` to remove an optional key and `patch.required` to require an
+existing optional key.
+
+### `patch.as_is` keeps the current piece for a schema
+
+Use it for list positions and length bounds. In `schema.dict`, expand it to
+keep every base key while replacing only some of them.
+
+```python
+base = schema.str.len(1, 500)
+base % patch.str.len(4, patch.as_is)
+# => schema.str.len(4, 500)
+
+base = schema.dict({"id": schema.int.min(1), "name": schema.str})
+base % schema.dict({
+    **patch.as_is,
+    "id": schema.int.min(1).max(10),
+})
+# => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+```
+
+`patch.as_is` is not used inside `patch.dict`: omitted keys are inherited
+automatically.
+
+### Multiple independent conditions
+
+Use `refine.every` or `&` when several narrowing conditions cannot be expressed
+by one d42 schema. Every condition is resolved against the same base. The `&`
+operator works for schemas, patches, and mixed operands and is always enabled
+when `d42_refine` is imported.
+
+```python
+base = schema.str
+
+base % refine.every(
+    schema.str.len(10),
+    schema.str.contains("a"),
+    schema.str.contains("b"),
+)
+# => refine.every(schema.str.len(10), schema.str.contains('a'), schema.str.contains('b'))
+```
+
+```python
+base = schema.str
+base % (schema.str.contains("a") & schema.str.contains("b"))
+```
+
+Schemas in a combination are complete, patches remain partial:
+
+```python
+base = schema.str.len(5, 10)
+base % (schema.str.len(7) & patch.str.contains("a"))
+```
+
+Compatibility and overlap of conditions are your responsibility: `every` and
+`&` do not check whether the conditions can be satisfied together.
+
+```python
+schema.int.min(10) & schema.int.max(5)
+# => built successfully, but no value satisfies both conditions
+
+schema.int & schema.str
+# => built successfully, but no value can be both an int and a str
+```
 
 ## More examples
 

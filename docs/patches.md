@@ -26,20 +26,20 @@ current = schema.dict({
 current % patch.dict({
     "id": patch.int.max(10),
 })
-# schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+# => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 ```
 
 ### Inherit omitted properties
 
 ```python
 schema.int.min(1).max(100) % patch.int.max(10)
-# schema.int.min(1).max(10)
+# => schema.int.min(1).max(10)
 
 schema.str.len(1, 500) % patch.str.min_len(4)
-# schema.str.len(4, 500)
+# => schema.str.len(4, 500)
 
 schema.list(schema.int).len(1, 5) % patch.list.max_len(3)
-# schema.list(schema.int).len(1, 3)
+# => schema.list(schema.int).len(1, 3)
 ```
 
 ### Dict patches merge by default
@@ -68,7 +68,7 @@ current = schema.dict({
 current % patch.dict({
     "deleted_at": patch.absent,
 })
-# schema.dict({"id": schema.int, optional("deleted_at"): optional.absent})
+# => schema.dict({"id": schema.int, optional("deleted_at"): optional.absent})
 ```
 
 The absent key stays visible in `repr` so the result can not be mistaken for a
@@ -89,7 +89,7 @@ current = schema.dict({
 current % patch.dict({
     "name": patch.required,
 })
-# schema.dict({"id": schema.int, "name": schema.str.len(1, 10)})
+# => schema.dict({"id": schema.int, "name": schema.str.len(1, 10)})
 ```
 
 When the base has the `...` wildcard, `patch.required` on an unknown key gives
@@ -104,11 +104,11 @@ base = schema.dict({"id": schema.int, ...: ...})
 base % patch.dict({
     "age": patch.int.min(0),
 })
-# schema.dict({"id": schema.int, "age": schema.int.min(0), ...: ...})
+# => schema.dict({"id": schema.int, "age": schema.int.min(0), ...: ...})
 
 # remove the wildcard
 base % patch.dict({...: patch.absent})
-# schema.dict({"id": schema.int})
+# => schema.dict({"id": schema.int})
 ```
 
 A strict base dict without the `...` wildcard rejects new keys.
@@ -117,24 +117,24 @@ A strict base dict without the `...` wildcard rejects new keys.
 
 ```python
 schema.list([schema.int, schema.str]) % patch.list([patch.as_is, patch.str.len(1, 5)])
-# schema.list([schema.int, schema.str.len(1, 5)])
+# => schema.list([schema.int, schema.str.len(1, 5)])
 ```
 
 ### Override one length bound
 
 ```python
 schema.str.len(1, 500) % patch.str.len(4, patch.as_is)
-# schema.str.len(4, 500)
+# => schema.str.len(4, 500)
 
 schema.str.len(1, 500) % patch.str.len(patch.as_is, 100)
-# schema.str.len(1, 100)
+# => schema.str.len(1, 100)
 ```
 
 ### Patch a nested schema
 
 ```python
 schema.dict({"user": schema.dict({"id": schema.int.min(1)})}) % patch.dict({"user": patch.dict({"id": patch.int.min(5)})})
-# schema.dict({"user": schema.dict({"id": schema.int.min(5)})})
+# => schema.dict({"user": schema.dict({"id": schema.int.min(5)})})
 ```
 
 A nested `patch.*` stays partial and inherits from the current schema. A plain
@@ -153,7 +153,7 @@ current % patch.dict({
 current % patch.dict({
     "user": schema.dict({"id": schema.int.min(1)}),
 })
-# RefinementError: the nested schema omits "name"
+# raises RefinementError: the nested schema omits "name"
 ```
 
 ### Value and properties together
@@ -166,7 +166,7 @@ schema.str % patch.str("abc").len(3).alphabet("abc")
 Contradictions and empty ranges are rejected when the patch is applied:
 
 ```python
-schema.str % patch.str.len(5, 3)  # RefinementError
+schema.str % patch.str.len(5, 3)  # raises RefinementError
 ```
 
 ## Keeping keys in a schema
@@ -185,7 +185,7 @@ current % schema.dict({
     **patch.as_is,
     "id": schema.int.min(1).max(10),
 })
-# schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+# => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 
 current % schema.dict({
     **patch.as_is("name"),
