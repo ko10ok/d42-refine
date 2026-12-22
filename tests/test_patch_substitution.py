@@ -14,6 +14,7 @@ DT_VALUE = datetime(2024, 6, 1, 12, 0)
 MIN_DT = datetime(2024, 1, 1, 12, 0)
 MAX_DT = datetime(2024, 6, 1, 12, 0)
 UUID_VALUE = UUID("00000000-0000-4000-8000-000000000001")
+SKIP_REASON = "datetime min/max support is disabled until d42 supports it"
 
 
 @pytest.mark.parametrize(("patch_schema", "value", "expected"), [
@@ -27,16 +28,6 @@ UUID_VALUE = UUID("00000000-0000-4000-8000-000000000001")
     (patch.bool, True, schema.bool(True)),
     (patch.date, date(2024, 1, 1), schema.date(date(2024, 1, 1))),
     (patch.datetime, DT_VALUE, schema.datetime(DT_VALUE)),
-    (
-        patch.datetime.min(MIN_DT),
-        MAX_DT,
-        schema.datetime(MAX_DT).min(MIN_DT),
-    ),
-    (
-        patch.datetime.max(MAX_DT),
-        MIN_DT,
-        schema.datetime(MIN_DT).max(MAX_DT),
-    ),
     (patch.uuid4, UUID_VALUE, schema.uuid4(UUID_VALUE)),
     (
         patch.dict({"x": patch.int}),
@@ -101,6 +92,18 @@ def test_substitution_after_bounds_patch_rejects_out_of_range_value() -> None:
         substitute(patched, 11)
 
 
+@pytest.mark.skip(reason=SKIP_REASON)
+def test_substitute_datetime_bounds_into_patch() -> None:
+    min_result = substitute(patch.datetime.min(MIN_DT), MAX_DT)
+    max_result = substitute(patch.datetime.max(MAX_DT), MIN_DT)
+
+    assert isinstance(min_result, Patch)
+    assert min_result.schema == schema.datetime(MAX_DT).min(MIN_DT)
+    assert isinstance(max_result, Patch)
+    assert max_result.schema == schema.datetime(MIN_DT).max(MAX_DT)
+
+
+@pytest.mark.skip(reason=SKIP_REASON)
 def test_substitution_after_datetime_min_patch_rejects_earlier_value() -> None:
     patched = refine(schema.datetime, patch.datetime.min(MIN_DT))
 
@@ -109,6 +112,7 @@ def test_substitution_after_datetime_min_patch_rejects_earlier_value() -> None:
         substitute(patched, datetime(2023, 12, 1, 12, 0))
 
 
+@pytest.mark.skip(reason=SKIP_REASON)
 def test_substitution_after_datetime_max_patch_rejects_later_value() -> None:
     patched = refine(schema.datetime, patch.datetime.max(MAX_DT))
 
@@ -117,6 +121,7 @@ def test_substitution_after_datetime_max_patch_rejects_later_value() -> None:
         substitute(patched, datetime(2024, 12, 1, 12, 0))
 
 
+@pytest.mark.skip(reason=SKIP_REASON)
 def test_substitution_after_datetime_bounds_patch_rejects_out_of_range_value() -> None:
     patched = refine(
         schema.datetime,
@@ -152,8 +157,14 @@ def test_substitution_after_patch_rejects_wrong_type_for_nested_value() -> None:
     lambda: patch.bool(1),
     lambda: patch.date("2024-01-01"),
     lambda: patch.datetime("2024-01-01"),
-    lambda: patch.datetime.min("2024-01-01"),
-    lambda: patch.datetime.max("2024-01-01"),
+    pytest.param(
+        lambda: patch.datetime.min("2024-01-01"),
+        marks=pytest.mark.skip(reason=SKIP_REASON),
+    ),
+    pytest.param(
+        lambda: patch.datetime.max("2024-01-01"),
+        marks=pytest.mark.skip(reason=SKIP_REASON),
+    ),
     lambda: patch.uuid4("00000000-0000-4000-8000-000000000001"),
     lambda: patch.dict([]),
     lambda: patch.list(1),

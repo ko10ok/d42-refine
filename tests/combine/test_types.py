@@ -1,8 +1,11 @@
 from datetime import datetime
 
+import pytest
 from d42 import schema, validate
 
 from d42_refine import is_refinement, patch, refine
+
+SKIP_REASON = "datetime min/max support is disabled until d42 supports it"
 
 
 def test_int_combine():
@@ -27,6 +30,7 @@ def test_float_combine():
     assert validate(result, 3.0).has_errors()
 
 
+@pytest.mark.skip(reason=SKIP_REASON)
 def test_datetime_combine():
     minimum = datetime(2024, 1, 1, 12, 0)
     maximum = datetime(2024, 12, 31, 12, 0)

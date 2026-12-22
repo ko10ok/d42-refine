@@ -28,6 +28,7 @@ from ._errors import RefinementError, make_refinement_error
 from ._exp_types import ensure_for
 from ._patch import Patch, is_absent_marker, is_all_keys, is_as_is, is_required_marker
 from ._refiner import (
+    DATETIME_BOUNDS_ENABLED,
     _child,
     _key_mode,
     _length_interval,
@@ -184,7 +185,9 @@ class Patcher:
         if isinstance(current, DateSchema):
             return self._complete_value_only(current, patch, path, DateSchema)
         if isinstance(current, DateTimeSchema):
-            return self._complete_ordered(current, patch, path, DateTimeSchema)
+            if DATETIME_BOUNDS_ENABLED:
+                return self._complete_ordered(current, patch, path, DateTimeSchema)
+            return self._complete_value_only(current, patch, path, DateTimeSchema)
         if isinstance(current, UUID4Schema):
             return self._complete_value_only(current, patch, path, UUID4Schema)
         if isinstance(current, ListSchema):

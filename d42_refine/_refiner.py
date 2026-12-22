@@ -36,6 +36,8 @@ from ._patch import Patch, is_all_keys, is_as_is
 
 __all__ = ("Refiner", "is_refinement", "refine",)
 
+DATETIME_BOUNDS_ENABLED = False
+
 
 def _schema_name(schema: GenericSchema) -> str:
     return schema.__class__.__name__
@@ -1168,7 +1170,9 @@ class Refiner:
     def visit_datetime(self, schema: DateTimeSchema, *,
                        narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> DateTimeSchema:
         self._expect(schema, narrow, DateTimeSchema, path)
-        return cast(DateTimeSchema, self._refine_ordered(schema, narrow, path))
+        if DATETIME_BOUNDS_ENABLED:
+            return cast(DateTimeSchema, self._refine_ordered(schema, narrow, path))
+        return cast(DateTimeSchema, self._refine_value(schema, narrow, path))
 
     def visit_date(self, schema: DateSchema, *,
                    narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> DateSchema:
