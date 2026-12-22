@@ -180,10 +180,11 @@ base % patch.str.contains("a")
 Use `patch.absent` to remove an optional key and `patch.required` to require an
 existing optional key.
 
-### `patch.as_is` keeps the current piece for a schema
+#### `patch.as_is` keeps the current piece
 
-Use it for list positions and length bounds. In `schema.dict`, expand it to
-keep every base key while replacing only some of them.
+Use it when you want to keep the current base piece instead of narrowing it,
+for list positions and length bounds. In `schema.dict`, expand it to keep every
+base key while replacing only some of them.
 
 Keep one length bound:
 
