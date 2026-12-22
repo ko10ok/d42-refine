@@ -232,6 +232,81 @@ def test_refine_combine_with_combine_of_schemas_flattens():
     assert validate(result, "ab").has_errors()
 
 
+def test_combine_refined_by_combine_multiplies_all_conditions():
+    base = refine.every(
+        schema.str.contains("a"),
+        schema.str.contains("b"),
+        schema.str.contains("c"),
+    )
+    narrow = refine.every(
+        schema.str.contains("d"),
+        schema.str.contains("e"),
+        schema.str.contains("f"),
+    )
+
+    result = refine(base, narrow)
+
+    assert isinstance(result, MultipleConditionsSchema)
+    assert len(result.props.types) == 6
+    assert not validate(result, "abcdef").has_errors()
+    for letter in "abcdef":
+        assert validate(result, "abcdef".replace(letter, "", 1)).has_errors()
+
+
+def test_combine_refined_by_combine_through_dict_multiplies_conditions():
+    base = schema.dict({
+        "key": refine.every(
+            schema.str.contains("a"),
+            schema.str.contains("b"),
+            schema.str.contains("c"),
+        ),
+    })
+    narrow = schema.dict({
+        "key": refine.every(
+            schema.str.contains("d"),
+            schema.str.contains("e"),
+            schema.str.contains("f"),
+        ),
+    })
+
+    result = refine(base, narrow)
+    nested = result.props.keys["key"][0]
+
+    assert isinstance(nested, MultipleConditionsSchema)
+    assert len(nested.props.types) == 6
+    assert not validate(result, {"key": "abcdef"}).has_errors()
+    for letter in "abcdef":
+        value = {"key": "abcdef".replace(letter, "", 1)}
+        assert validate(result, value).has_errors()
+
+
+def test_combine_refined_by_combine_through_patch_dict_multiplies_conditions():
+    base = schema.dict({
+        "key": refine.every(
+            schema.str.contains("a"),
+            schema.str.contains("b"),
+            schema.str.contains("c"),
+        ),
+    })
+    narrow = patch.dict({
+        "key": refine.every(
+            schema.str.contains("d"),
+            schema.str.contains("e"),
+            schema.str.contains("f"),
+        ),
+    })
+
+    result = refine(base, narrow)
+    nested = result.props.keys["key"][0]
+
+    assert isinstance(nested, MultipleConditionsSchema)
+    assert len(nested.props.types) == 6
+    assert not validate(result, {"key": "abcdef"}).has_errors()
+    for letter in "abcdef":
+        value = {"key": "abcdef".replace(letter, "", 1)}
+        assert validate(result, value).has_errors()
+
+
 def test_nested_combine_as_base_patched_inside_dict():
     base = schema.dict({
         "x": refine.every(

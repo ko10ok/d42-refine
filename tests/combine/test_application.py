@@ -42,6 +42,37 @@ def test_operator_and_refine_combine_are_equivalent(schema_operator: Any):
     assert via_operator == via_refine
 
 
+def test_operator_combine_with_combine_multiplies_conditions(schema_operator: Any):
+    base = refine.every(
+        schema.str.contains("a"),
+        schema.str.contains("b"),
+        schema.str.contains("c"),
+    )
+    narrow = refine.every(
+        schema.str.contains("d"),
+        schema.str.contains("e"),
+        schema.str.contains("f"),
+    )
+
+    result = base % narrow
+
+    assert isinstance(result, MultipleConditionsSchema)
+    assert len(result.props.types) == 6
+    assert not validate(result, "abcdef").has_errors()
+    for letter in "abcdef":
+        assert validate(result, "abcdef".replace(letter, "", 1)).has_errors()
+
+    nested = schema.dict({"key": base}) % schema.dict({"key": narrow})
+    nested_combine = nested.props.keys["key"][0]
+
+    assert isinstance(nested_combine, MultipleConditionsSchema)
+    assert len(nested_combine.props.types) == 6
+    assert not validate(nested, {"key": "abcdef"}).has_errors()
+    for letter in "abcdef":
+        value = {"key": "abcdef".replace(letter, "", 1)}
+        assert validate(nested, value).has_errors()
+
+
 def test_single_condition_collapses_on_application():
     result = refine(schema.str, refine.every(schema.str.len(3)))
 

@@ -240,9 +240,11 @@ def refine_combine_base(refiner: Any, base: MultipleConditionsSchema, narrow: An
             raise EveryError(
                 f"{condition_path}: unsupported combine condition {condition!r}"
             )
-        return cast(GenericSchema, make_combine(
-            tuple(base.props.types) + tuple(extra)
-        ))
+        combined = list(base.props.types)
+        for condition in extra:
+            if condition not in combined:
+                combined.append(condition)
+        return cast(GenericSchema, make_combine(combined))
 
     if isinstance(narrow, Schema):
         _validate_combine_narrow(refiner, base, narrow, path)
