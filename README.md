@@ -318,3 +318,26 @@ Chained `&` needs no parentheses: `a & b & c`.
 - Patch conditions require a base schema for refinement: apply them first with
   `refine(base, conditions)` or `base % conditions`. Using them before that
   raises `PatchBaseSchemaRequiredError`.
+
+### Why are regex and custom schemas not refined by default?
+
+Regex containment is undecidable, and custom types have no refinement rules
+without hooks. By default only an identical schema is accepted as-is; otherwise
+refinement raises `RefinementError`.
+
+```python
+schema.str.regex(r"^[a-z]+$") % schema.str.regex(r"^[a-z]+$")
+# => schema.str.regex(r"^[a-z]+$")
+
+schema.str.regex(r"^[a-z]+$") % schema.str.regex(r"^[0-9]+$")
+# raises RefinementError
+
+custom(1) % custom(1)
+# => custom(1)
+
+custom(1) % custom(2)
+# raises RefinementError
+```
+
+See [Limitations](docs/refinement.md#limitations) and
+[Custom types](docs/custom-types.md).
