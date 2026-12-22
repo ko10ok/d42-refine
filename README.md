@@ -46,11 +46,16 @@ pip install d42-refine
 
 ### `%` is enabled globally
 
-The examples assume schema substitution is already enabled globally. Enable it
-once in your test setup, for example in `vedro.config.py`, by calling
-`enable_schema_substitution()` from `d42_refine`. Call
-`disable_schema_substitution()` to restore the default. `schema % value` always
-remains ordinary d42 substitution.
+- Enable once in your test setup with `enable_schema_substitution()`; call
+  `disable_schema_substitution()` to restore the default.
+- `schema % value` always remains ordinary d42 substitution.
+
+```python
+# vedro.config.py
+from d42_refine import enable_schema_substitution
+
+enable_schema_substitution()
+```
 
 ### Narrow a schema
 
