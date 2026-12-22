@@ -9,47 +9,47 @@ from niltype import Nil, Nilable
 from th import PathHolder
 
 from ._errors import (
-    CombineApplicationError,
-    CombineConstructionError,
-    CombineError,
+    EveryConditionError,
+    EveryError,
+    PatchBaseSchemaRequiredError,
     RefinementError,
     format_path,
 )
 from ._patch import Patch, is_as_is
 
 __all__ = (
-    "CombineProps",
-    "CombineSchema",
-    "CombineValidationError",
-    "combine",
+    "MultipleConditionsProps",
+    "MultipleConditionsSchema",
+    "EveryValidationError",
+    "every",
     "make_combine",
     "refine_combine_base",
     "resolve_combine",
 )
 
 
-class CombineProps(Props):
-    """Properties of :class:`CombineSchema`."""
+class MultipleConditionsProps(Props):
+    """Properties of :class:`MultipleConditionsSchema`."""
 
     @property
     def types(self) -> Tuple[Any, ...]:
         return cast(Tuple[Any, ...], self.get("types"))
 
 
-class CombineValidationError(SchemaMismatchValidationError):
-    """Aggregate validation error for a failed combination."""
+class EveryValidationError(SchemaMismatchValidationError):
+    """Aggregate validation error for a failed condition set."""
 
     def format(self, formatter: Any) -> str:
         text = cast(str, formatter.format_schema_missmatch_error(self))
         return text.replace(
             "does not match any of the allowed schemas",
-            "does not satisfy all combined schemas",
+            "does not satisfy all conditions",
             1,
         )
 
 
-class CombineSchema(Schema[CombineProps]):
-    """A schema that requires a value to satisfy every combined condition."""
+class MultipleConditionsSchema(Schema[MultipleConditionsProps]):
+    """A schema that requires a value to satisfy every condition."""
 
     def __d42_validate__(self, validator: Any, *,
                          value: Any = Nil, path: Nilable[PathHolder] = Nil,
@@ -69,19 +69,19 @@ class CombineSchema(Schema[CombineProps]):
             all_errors.append(list(condition_result.get_errors()))
 
         if any(all_errors):
-            result.add_error(CombineValidationError(
+            result.add_error(EveryValidationError(
                 path, value, self.props.types, all_errors,
             ))
         return result
 
     def __d42_substitute__(self, substitutor: Any, *,
-                           value: Any = Nil, **kwargs: Any) -> "CombineSchema":
+                           value: Any = Nil, **kwargs: Any) -> "MultipleConditionsSchema":
         _ensure_resolved(self)
         substituted = [
             condition.__accept__(substitutor, value=value, **kwargs)
             for condition in self.props.types
         ]
-        return cast(CombineSchema, make_combine(substituted))
+        return cast(MultipleConditionsSchema, make_combine(substituted))
 
     def __d42_represent__(self, representor: Any, *,
                           indent: int = 0, **kwargs: Any) -> str:
@@ -90,12 +90,14 @@ class CombineSchema(Schema[CombineProps]):
             else condition.__accept__(representor, indent=indent, **kwargs)
             for condition in self.props.types
         ]
-        return "refine.combine({})".format(", ".join(members))
+        return "refine.every({})".format(", ".join(members))
 
     def __d42_generate__(self, generator: Any, **kwargs: Any) -> Any:
         _ensure_resolved(self)
         raise NotImplementedError(
-            "CombineSchema supports validation only and can not generate values"
+            "MultipleConditionsSchema does not support fake or ~: "
+            "it supports validation and substitution only, and multiple "
+            "conditions may have no common value to generate"
         )
 
 
@@ -107,11 +109,11 @@ def _is_unresolved(types: Iterable[Any]) -> bool:
     return any(isinstance(condition, Patch) for condition in types)
 
 
-def _ensure_resolved(schema: CombineSchema) -> None:
+def _ensure_resolved(schema: MultipleConditionsSchema) -> None:
     if _is_unresolved(schema.props.types):
-        raise CombineApplicationError(
-            "CombineSchema must apply to a base schema first; "
-            "resolve its patches with refine/complete before use"
+        raise PatchBaseSchemaRequiredError(
+            "patch conditions require a base schema for refinement; "
+            "use refine(base, combination) or base % combination"
         )
 
 
@@ -119,38 +121,38 @@ def make_combine(conditions: Iterable[Any]) -> Any:
     """Build a combination, collapsing a single condition to itself."""
     members = list(conditions)
     if len(members) == 0:
-        raise CombineConstructionError(
-            "refine.combine() requires at least one condition"
+        raise EveryConditionError(
+            "refine.every() requires at least one condition"
         )
     if len(members) == 1:
         return members[0]
-    return CombineSchema(CombineProps().update(types=tuple(members)))
+    return MultipleConditionsSchema(MultipleConditionsProps().update(types=tuple(members)))
 
 
-def combine(*conditions: Any) -> Any:
+def every(*conditions: Any) -> Any:
     """Combine narrowing schemas or patches into a single condition.
 
     Every condition is applied independently to the base schema, and a value
     must satisfy all resulting schemas.
     """
     if len(conditions) == 0:
-        raise CombineConstructionError(
-            "refine.combine() requires at least one condition"
+        raise EveryConditionError(
+            "refine.every() requires at least one condition"
         )
 
     flattened: List[Any] = []
     for condition in conditions:
         if is_as_is(condition):
-            raise CombineConstructionError(
-                "patch.as_is can not be used as a combine condition"
+            raise EveryConditionError(
+                "patch.as_is can not be used as an every condition"
             )
-        if isinstance(condition, CombineSchema):
+        if isinstance(condition, MultipleConditionsSchema):
             flattened.extend(condition.props.types)
         elif isinstance(condition, (Patch, Schema)):
             flattened.append(condition)
         else:
-            raise CombineConstructionError(
-                f"combine conditions must be a schema or patch, got {condition!r}"
+            raise EveryConditionError(
+                f"every conditions must be a schema or patch, got {condition!r}"
             )
 
     return make_combine(flattened)
@@ -158,7 +160,7 @@ def combine(*conditions: Any) -> Any:
 
 def _resolve_condition(refiner: Any, base: GenericSchema, condition: Any,
                        path: PathHolder) -> GenericSchema:
-    if isinstance(condition, CombineSchema):
+    if isinstance(condition, MultipleConditionsSchema):
         return resolve_combine(refiner, base, condition, path)
 
     if isinstance(condition, Patch):
@@ -170,13 +172,13 @@ def _resolve_condition(refiner: Any, base: GenericSchema, condition: Any,
     if isinstance(condition, Schema):
         return cast(GenericSchema, refiner._refine(base, condition, path))
 
-    raise CombineConstructionError(
-        f"combine conditions must be a schema or patch, got {condition!r}"
+    raise EveryConditionError(
+        f"every conditions must be a schema or patch, got {condition!r}"
     )
 
 
 def resolve_combine(refiner: Any, base: GenericSchema,
-                    combination: CombineSchema, path: PathHolder) -> GenericSchema:
+                    combination: MultipleConditionsSchema, path: PathHolder) -> GenericSchema:
     """Resolve every condition of ``combination`` independently against ``base``."""
     resolved: List[GenericSchema] = []
     for index, condition in enumerate(combination.props.types):
@@ -185,16 +187,16 @@ def resolve_combine(refiner: Any, base: GenericSchema,
             resolved.append(
                 _resolve_condition(refiner, base, condition, condition_path)
             )
-        except CombineError:
+        except EveryError:
             raise
         except RefinementError as exception:
-            raise CombineError(str(exception))
+            raise EveryError(str(exception))
     return cast(GenericSchema, make_combine(resolved))
 
 
-def refine_combine_base(refiner: Any, base: CombineSchema, narrow: Any,
+def refine_combine_base(refiner: Any, base: MultipleConditionsSchema, narrow: Any,
                         path: PathHolder) -> GenericSchema:
-    """Refine a resolved :class:`CombineSchema` used as the base schema."""
+    """Refine a resolved :class:`MultipleConditionsSchema` used as the base schema."""
     _ensure_resolved(base)
 
     if isinstance(narrow, Patch):
@@ -209,13 +211,13 @@ def refine_combine_base(refiner: Any, base: CombineSchema, narrow: Any,
                     GenericSchema,
                     refiner._refine(member, completed, member_path),
                 ))
-            except CombineError:
+            except EveryError:
                 raise
             except RefinementError as exception:
-                raise CombineError(str(exception))
+                raise EveryError(str(exception))
         return cast(GenericSchema, make_combine(members))
 
-    if isinstance(narrow, CombineSchema):
+    if isinstance(narrow, MultipleConditionsSchema):
         _ensure_resolved(narrow)
         extra: List[GenericSchema] = []
         for index, condition in enumerate(narrow.props.types):
@@ -224,7 +226,7 @@ def refine_combine_base(refiner: Any, base: CombineSchema, narrow: Any,
                 from ._patcher import _patcher
 
                 completed = _patcher._complete(base, condition, condition_path)
-                if isinstance(completed, CombineSchema):
+                if isinstance(completed, MultipleConditionsSchema):
                     extra.extend(completed.props.types)
                 else:
                     extra.append(completed)
@@ -235,12 +237,14 @@ def refine_combine_base(refiner: Any, base: CombineSchema, narrow: Any,
                 extra.append(condition)
                 continue
 
-            raise CombineError(
+            raise EveryError(
                 f"{condition_path}: unsupported combine condition {condition!r}"
             )
-        return cast(GenericSchema, make_combine(
-            tuple(base.props.types) + tuple(extra)
-        ))
+        combined = list(base.props.types)
+        for condition in extra:
+            if condition not in combined:
+                combined.append(condition)
+        return cast(GenericSchema, make_combine(combined))
 
     if isinstance(narrow, Schema):
         _validate_combine_narrow(refiner, base, narrow, path)
@@ -253,7 +257,7 @@ def refine_combine_base(refiner: Any, base: CombineSchema, narrow: Any,
     return cast(GenericSchema, substitute(base, narrow))
 
 
-def _validate_combine_narrow(refiner: Any, base: CombineSchema,
+def _validate_combine_narrow(refiner: Any, base: MultipleConditionsSchema,
                              narrow: GenericSchema,
                              path: PathHolder) -> None:
     """Ensure a new condition can intersect the existing combined conditions.
@@ -267,7 +271,7 @@ def _validate_combine_narrow(refiner: Any, base: CombineSchema,
             continue
         if not isinstance(narrow, member.__class__):
             member_path = _path_child(path, index)
-            raise CombineError(
+            raise EveryError(
                 f"{format_path(member_path)}: "
                 f"{narrow.__class__.__name__} is incompatible with combined "
                 f"{member.__class__.__name__}"

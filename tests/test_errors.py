@@ -3,12 +3,12 @@ from d42.substitution.errors import SubstitutionError
 from pytest import raises
 
 from d42_refine import (
-    CombineApplicationError,
-    CombineConstructionError,
-    CombineError,
+    EveryConditionError,
+    EveryError,
+    PatchBaseSchemaRequiredError,
     PatchConstructionError,
     RefinementError,
-    combine,
+    every,
     patch,
     refine,
 )
@@ -45,25 +45,29 @@ def test_patch_application_error_is_refinement_error():
 
 
 def test_combine_construction_errors_are_separate():
-    with raises(CombineConstructionError):
-        combine()
+    with raises(EveryConditionError):
+        every()
 
-    with raises(CombineConstructionError):
-        combine(42)
+    with raises(EveryConditionError):
+        every(42)
 
 
 def test_combine_application_error_for_unresolved_combination():
-    unresolved = combine(patch.str.len(3), patch.str.contains("a"))
+    unresolved = every(patch.str.len(3), patch.str.contains("a"))
 
-    with raises(CombineApplicationError):
+    with raises(PatchBaseSchemaRequiredError) as exception:
         validate(unresolved, "abc")
+
+    message = str(exception.value)
+    assert "patch conditions require a base schema" in message
+    assert "every" not in message.lower()
 
 
 def test_combine_resolution_error_is_combine_error():
     base = schema.str.len(5, 10)
 
-    with raises(CombineError) as exception:
-        refine(base, combine(
+    with raises(EveryError) as exception:
+        refine(base, every(
             schema.str.len(7),
             schema.str,
         ))
@@ -72,12 +76,12 @@ def test_combine_resolution_error_is_combine_error():
 
 
 def test_combine_base_patch_error_is_combine_error():
-    base = refine.combine(
+    base = refine.every(
         schema.int.min(1),
         schema.int.max(10),
     )
 
-    with raises(CombineError) as exception:
+    with raises(EveryError) as exception:
         refine(base, patch.int(11))
 
     assert "$[1]" in str(exception.value)

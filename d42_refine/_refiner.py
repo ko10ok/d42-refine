@@ -29,12 +29,14 @@ from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
 
-from ._combine import CombineSchema, refine_combine_base, resolve_combine
+from ._combine import MultipleConditionsSchema, refine_combine_base, resolve_combine
 from ._errors import RefinementError, make_refinement_error
 from ._exp_types import ensure_for
 from ._patch import Patch, is_all_keys, is_as_is
 
 __all__ = ("Refiner", "is_refinement", "refine",)
+
+DATETIME_BOUNDS_ENABLED = False
 
 
 def _schema_name(schema: GenericSchema) -> str:
@@ -205,10 +207,10 @@ class Refiner:
         if isinstance(narrow, Schema):
             ensure_for(narrow)
 
-        if isinstance(base, CombineSchema):
+        if isinstance(base, MultipleConditionsSchema):
             return refine_combine_base(self, base, narrow, path)
 
-        if isinstance(narrow, CombineSchema):
+        if isinstance(narrow, MultipleConditionsSchema):
             return resolve_combine(self, base, narrow, path)
 
         if isinstance(narrow, Patch):
@@ -252,7 +254,7 @@ class Refiner:
             completed = _patcher._complete(base, narrow, path)
             return self._refine(base, completed, path)
 
-        if isinstance(narrow, CombineSchema):
+        if isinstance(narrow, MultipleConditionsSchema):
             return resolve_combine(self, base, narrow, path)
 
         if isinstance(narrow, Schema):
@@ -264,7 +266,7 @@ class Refiner:
                     path: PathHolder) -> GenericSchema:
         """Apply raw data, refining schema leaves at every nesting level."""
         ensure_for(base)
-        if not isinstance(narrow, (Schema, Patch, CombineSchema)):
+        if not isinstance(narrow, (Schema, Patch, MultipleConditionsSchema)):
             prepare_data = getattr(base, "__d42_prepare_data__", None)
             if prepare_data is not None:
                 narrow = prepare_data(narrow)
@@ -509,8 +511,8 @@ class Refiner:
 
     def _refine_ordered(self, base: GenericSchema, narrow: GenericSchema,
                         path: PathHolder) -> GenericSchema:
-        base_value = base.props.value
-        narrow_value = narrow.props.value
+        base_value = base.props.get("value")
+        narrow_value = narrow.props.get("value")
 
         if narrow_value is not Nil:
             self._assert_accepts(base, narrow_value, path)
@@ -523,10 +525,10 @@ class Refiner:
                 f"to be a subset of {_schema_name(base)}",
             )
 
-        base_min = base.props.min
-        base_max = base.props.max
-        narrow_min = narrow.props.min
-        narrow_max = narrow.props.max
+        base_min = base.props.get("min")
+        base_max = base.props.get("max")
+        narrow_min = narrow.props.get("min")
+        narrow_max = narrow.props.get("max")
 
         if base_min is not Nil:
             if (narrow_min is Nil) or (narrow_min < base_min):
@@ -1168,6 +1170,8 @@ class Refiner:
     def visit_datetime(self, schema: DateTimeSchema, *,
                        narrow: GenericSchema, path: PathHolder, **kwargs: Any) -> DateTimeSchema:
         self._expect(schema, narrow, DateTimeSchema, path)
+        if DATETIME_BOUNDS_ENABLED:
+            return cast(DateTimeSchema, self._refine_ordered(schema, narrow, path))
         return cast(DateTimeSchema, self._refine_value(schema, narrow, path))
 
     def visit_date(self, schema: DateSchema, *,
@@ -1190,7 +1194,7 @@ def refine(schema: GenericSchema, narrow: Any) -> GenericSchema:
     if not isinstance(schema, Schema):
         raise TypeError(f"{schema!r} is not a schema")
 
-    if isinstance(narrow, Patch) and not isinstance(schema, CombineSchema):
+    if isinstance(narrow, Patch) and not isinstance(schema, MultipleConditionsSchema):
         from ._patcher import complete
 
         narrow = complete(schema, narrow)

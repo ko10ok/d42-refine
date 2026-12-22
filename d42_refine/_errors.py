@@ -4,9 +4,9 @@ from d42.substitution.errors import SubstitutionError
 from th import PathHolder
 
 __all__ = (
-    "CombineApplicationError",
-    "CombineConstructionError",
-    "CombineError",
+    "PatchBaseSchemaRequiredError",
+    "EveryConditionError",
+    "EveryError",
     "PatchConstructionError",
     "RefinementError",
     "format_path",
@@ -26,16 +26,16 @@ class PatchConstructionError(ValueError):
     """Raised while a patch is being built and can not be represented."""
 
 
-class CombineError(RefinementError):
-    """Raised when a combination can not be built or applied."""
+class EveryError(RefinementError):
+    """Raised when an ``every`` condition set can not be built or applied."""
 
 
-class CombineConstructionError(CombineError, ValueError, TypeError):
-    """Raised when combine conditions are invalid before application."""
+class EveryConditionError(EveryError, ValueError, TypeError):
+    """Raised when conditions passed to ``every`` or ``&`` are invalid."""
 
 
-class CombineApplicationError(CombineError, TypeError):
-    """Raised when an unresolved combination is used outside refine."""
+class PatchBaseSchemaRequiredError(EveryError, TypeError):
+    """Raised when patch conditions are used without a base schema."""
 
 
 def format_path(path: PathHolder) -> str:

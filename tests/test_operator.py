@@ -4,7 +4,13 @@ from d42.substitution import substitute
 from d42.substitution.errors import SubstitutionError
 from pytest import raises
 
-from d42_refine import disable_schema_substitution, enable_schema_substitution, is_enabled, patch
+from d42_refine import (
+    MultipleConditionsSchema,
+    disable_schema_substitution,
+    enable_schema_substitution,
+    is_enabled,
+    patch,
+)
 
 
 def test_operator_disabled_by_default():
@@ -126,3 +132,24 @@ def test_disable_schema_substitution_is_idempotent_when_disabled():
 
     with then:
         assert not is_enabled()
+
+
+def test_and_operator_is_enabled_without_schema_substitution():
+    assert not is_enabled()
+
+    result = schema.int.min(1) & schema.int.max(10)
+
+    assert isinstance(result, MultipleConditionsSchema)
+    assert not is_enabled()
+
+
+def test_and_operator_does_not_change_percent_operator():
+    enable_schema_substitution()
+    try:
+        combined = schema.int.min(1) & schema.int.max(10)
+        refined = schema.int.min(1).max(10) % schema.int.min(2).max(9)
+    finally:
+        disable_schema_substitution()
+
+    assert isinstance(combined, MultipleConditionsSchema)
+    assert refined == schema.int.min(2).max(9)

@@ -4,11 +4,11 @@ import pytest
 from d42 import schema, validate
 from pytest import raises
 
-from d42_refine import CombineError, combine, patch, refine
+from d42_refine import EveryError, every, patch, refine
 
 
 def _base() -> Any:
-    return refine.combine(
+    return refine.every(
         schema.int.min(1),
         schema.int.max(10),
     )
@@ -50,12 +50,12 @@ def test_combine_base_accepts_a_narrowing_facet_schema(
     schema.dict({}),
 ])
 def test_combine_base_rejects_an_incompatible_schema(narrow: Any) -> None:
-    with raises(CombineError):
+    with raises(EveryError):
         refine(_base(), narrow)
 
 
 def test_combine_base_accepts_a_narrowing_combination():
-    result = refine(_base(), combine(
+    result = refine(_base(), every(
         schema.int.min(5).max(8),
         schema.int.min(6).max(9),
     ))
@@ -66,7 +66,7 @@ def test_combine_base_accepts_a_narrowing_combination():
 
 
 def test_combine_base_accepts_a_wider_combination_without_expanding():
-    result = refine(_base(), combine(
+    result = refine(_base(), every(
         schema.int.min(0).max(20),
         schema.int,
     ))
@@ -78,8 +78,8 @@ def test_combine_base_accepts_a_wider_combination_without_expanding():
 
 
 def test_combine_base_rejects_an_incompatible_combination():
-    with raises(CombineError):
-        refine(_base(), combine(
+    with raises(EveryError):
+        refine(_base(), every(
             schema.int.min(5),
             schema.str,
         ))

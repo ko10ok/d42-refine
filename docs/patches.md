@@ -23,23 +23,23 @@ current = schema.dict({
     "name": schema.str,
 })
 
-refine(current, patch.dict({
+current % patch.dict({
     "id": patch.int.max(10),
-}))
-# schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+})
+# => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 ```
 
 ### Inherit omitted properties
 
 ```python
-refine(schema.int.min(1).max(100), patch.int.max(10))
-# schema.int.min(1).max(10)
+schema.int.min(1).max(100) % patch.int.max(10)
+# => schema.int.min(1).max(10)
 
-refine(schema.str.len(1, 500), patch.str.min_len(4))
-# schema.str.len(4, 500)
+schema.str.len(1, 500) % patch.str.min_len(4)
+# => schema.str.len(4, 500)
 
-refine(schema.list(schema.int).len(1, 5), patch.list.max_len(3))
-# schema.list(schema.int).len(1, 3)
+schema.list(schema.int).len(1, 5) % patch.list.max_len(3)
+# => schema.list(schema.int).len(1, 3)
 ```
 
 ### Dict patches merge by default
@@ -47,14 +47,11 @@ refine(schema.list(schema.int).len(1, 5), patch.list.max_len(3))
 Keys omitted from `patch.dict` are inherited from the current schema.
 
 ```python
-refine(
-    schema.dict({
+schema.dict({
         "id": schema.int.min(1).max(100),
         "name": schema.str,
         optional("role"): schema.str,
-    }),
-    patch.dict({"id": patch.int.max(10)}),
-)
+    }) % patch.dict({"id": patch.int.max(10)})
 # all other keys are inherited unchanged, including optional("role")
 ```
 
@@ -68,10 +65,10 @@ current = schema.dict({
     optional("deleted_at"): schema.str,
 })
 
-refine(current, patch.dict({
+current % patch.dict({
     "deleted_at": patch.absent,
-}))
-# schema.dict({"id": schema.int, optional("deleted_at"): optional.absent})
+})
+# => schema.dict({"id": schema.int, optional("deleted_at"): optional.absent})
 ```
 
 The absent key stays visible in `repr` so the result can not be mistaken for a
@@ -89,10 +86,10 @@ current = schema.dict({
     optional("name"): schema.str.len(1, 10),
 })
 
-refine(current, patch.dict({
+current % patch.dict({
     "name": patch.required,
-}))
-# schema.dict({"id": schema.int, "name": schema.str.len(1, 10)})
+})
+# => schema.dict({"id": schema.int, "name": schema.str.len(1, 10)})
 ```
 
 When the base has the `...` wildcard, `patch.required` on an unknown key gives
@@ -104,14 +101,14 @@ it `schema.any`; `patch.absent` on an unknown key forbids that key.
 base = schema.dict({"id": schema.int, ...: ...})
 
 # add a key; the wildcard is inherited
-refine(base, patch.dict({
+base % patch.dict({
     "age": patch.int.min(0),
-}))
-# schema.dict({"id": schema.int, "age": schema.int.min(0), ...: ...})
+})
+# => schema.dict({"id": schema.int, "age": schema.int.min(0), ...: ...})
 
 # remove the wildcard
-refine(base, patch.dict({...: patch.absent}))
-# schema.dict({"id": schema.int})
+base % patch.dict({...: patch.absent})
+# => schema.dict({"id": schema.int})
 ```
 
 A strict base dict without the `...` wildcard rejects new keys.
@@ -119,31 +116,25 @@ A strict base dict without the `...` wildcard rejects new keys.
 ### Keep list positions
 
 ```python
-refine(
-    schema.list([schema.int, schema.str]),
-    patch.list([patch.as_is, patch.str.len(1, 5)]),
-)
-# schema.list([schema.int, schema.str.len(1, 5)])
+schema.list([schema.int, schema.str]) % patch.list([patch.as_is, patch.str.len(1, 5)])
+# => schema.list([schema.int, schema.str.len(1, 5)])
 ```
 
 ### Override one length bound
 
 ```python
-refine(schema.str.len(1, 500), patch.str.len(4, patch.as_is))
-# schema.str.len(4, 500)
+schema.str.len(1, 500) % patch.str.len(4, patch.as_is)
+# => schema.str.len(4, 500)
 
-refine(schema.str.len(1, 500), patch.str.len(patch.as_is, 100))
-# schema.str.len(1, 100)
+schema.str.len(1, 500) % patch.str.len(patch.as_is, 100)
+# => schema.str.len(1, 100)
 ```
 
 ### Patch a nested schema
 
 ```python
-refine(
-    schema.dict({"user": schema.dict({"id": schema.int.min(1)})}),
-    patch.dict({"user": patch.dict({"id": patch.int.min(5)})}),
-)
-# schema.dict({"user": schema.dict({"id": schema.int.min(5)})})
+schema.dict({"user": schema.dict({"id": schema.int.min(1)})}) % patch.dict({"user": patch.dict({"id": patch.int.min(5)})})
+# => schema.dict({"user": schema.dict({"id": schema.int.min(5)})})
 ```
 
 A nested `patch.*` stays partial and inherits from the current schema. A plain
@@ -154,28 +145,28 @@ current = schema.dict({
     "user": schema.dict({"id": schema.int, "name": schema.str}),
 })
 
-refine(current, patch.dict({
+current % patch.dict({
     "user": schema.dict({"id": schema.int.min(1), "name": schema.str}),
-}))
+})
 # ok: the nested schema lists every user key
 
-refine(current, patch.dict({
+current % patch.dict({
     "user": schema.dict({"id": schema.int.min(1)}),
-}))
-# RefinementError: the nested schema omits "name"
+})
+# raises RefinementError: the nested schema omits "name"
 ```
 
 ### Value and properties together
 
 ```python
-refine(schema.str, patch.str("abc").len(3).alphabet("abc"))
+schema.str % patch.str("abc").len(3).alphabet("abc")
 # value, length, and alphabet are all applied
 ```
 
 Contradictions and empty ranges are rejected when the patch is applied:
 
 ```python
-refine(schema.str, patch.str.len(5, 3))  # RefinementError
+schema.str % patch.str.len(5, 3)  # raises RefinementError
 ```
 
 ## Keeping keys in a schema
@@ -190,16 +181,16 @@ current = schema.dict({
     "name": schema.str,
 })
 
-refine(current, schema.dict({
+current % schema.dict({
     **patch.as_is,
     "id": schema.int.min(1).max(10),
-}))
-# schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+})
+# => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 
-refine(current, schema.dict({
+current % schema.dict({
     **patch.as_is("name"),
     "id": schema.int.min(1).max(10),
-}))
+})
 # keep only "name" unchanged, while "id" is replaced explicitly
 ```
 

@@ -10,6 +10,22 @@ __all__ = ("disable_schema_substitution", "enable_schema_substitution", "is_enab
 _original_mod: Optional[Callable[..., Any]] = None
 
 
+def _schema_and(self: Schema[Any], other: Any) -> Any:
+    from ._combine import every
+
+    return every(self, other)
+
+
+def _schema_rand(self: Schema[Any], other: Any) -> Any:
+    from ._combine import every
+
+    return every(other, self)
+
+
+Schema.__override__("__and__", _schema_and)
+Schema.__override__("__rand__", _schema_rand)
+
+
 def is_enabled() -> bool:
     """Return ``True`` when the schema-aware ``%`` operator is enabled."""
     return _original_mod is not None

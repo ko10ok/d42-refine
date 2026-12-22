@@ -7,7 +7,7 @@ name = "d42-refine"
 dynamic = ["version"]
 description = "Schema refinement for d42: narrow one schema with another schema or with data"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [
@@ -16,10 +16,10 @@ authors = [
 keywords = ["d42", "schema", "validation", "refinement", "substitution"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Typing :: Typed",
 ]
 dependencies = [
