@@ -11,7 +11,7 @@ from d42 import schema
 
 from d42_refine import refine
 
-refine(schema.numeric.min(1).max(10), schema.numeric.min(5).max(10))
+schema.numeric.min(1).max(10) % schema.numeric.min(5).max(10)
 # schema.numeric.min(5).max(10)
 ```
 
@@ -21,17 +21,17 @@ refine(schema.numeric.min(1).max(10), schema.numeric.min(5).max(10))
 `value` must satisfy the base bounds, and widening raises `RefinementError`.
 
 ```python
-refine(schema.numeric.min(1), schema.numeric("5"))
+schema.numeric.min(1) % schema.numeric("5")
 # schema.numeric("5")
 
-refine(schema.numeric.min(1), schema.numeric.min(0))
+schema.numeric.min(1) % schema.numeric.min(0)
 # RefinementError: $: ...
 ```
 
 Raw data is ordinary d42 substitution:
 
 ```python
-refine(schema.numeric.min(1), "5")  # schema.numeric("5").min(1)
+schema.numeric.min(1) % "5"  # schema.numeric("5").min(1)
 ```
 
 ## sdict
@@ -40,13 +40,10 @@ refine(schema.numeric.min(1), "5")  # schema.numeric("5").min(1)
 and dotted keys in raw data. Results keep the `SDictSchema` class.
 
 ```python
-refine(
-    schema.sdict({"user.name": schema.str}),
-    schema.sdict({"user.name": schema.str.len(2)}),
-)
+schema.sdict({"user.name": schema.str}) % schema.sdict({"user.name": schema.str.len(2)})
 # schema.sdict({"user.name": schema.str.len(2)})
 
-refine(schema.sdict({"user.id": schema.int}), {"user.id": 5})
+schema.sdict({"user.id": schema.int}) % {"user.id": 5}
 # schema.sdict({"user.id": schema.int(5)})
 ```
 
@@ -57,16 +54,10 @@ head, tail, and body (`...`) forms are supported; an unprovable subset is
 rejected rather than guessed.
 
 ```python
-refine(
-    schema.unordered([schema.int, schema.str]),
-    schema.unordered([schema.str.len(2), schema.int.min(1)]),
-)
+schema.unordered([schema.int, schema.str]) % schema.unordered([schema.str.len(2), schema.int.min(1)])
 # schema.unordered([schema.str.len(2), schema.int.min(1)])
 
-refine(
-    schema.unordered([..., schema.int, ...]),
-    schema.unordered([schema.int.min(1), schema.str]),
-)
+schema.unordered([..., schema.int, ...]) % schema.unordered([schema.int.min(1), schema.str])
 # schema.unordered([schema.int.min(1), schema.str])
 ```
 
@@ -79,7 +70,7 @@ they raise `PatchConstructionError` until the matching type module is imported.
 import district42_exp_types.sdict  # noqa: F401
 from d42_refine import patch
 
-refine(schema.sdict({"id": schema.int}), patch.sdict({"id": patch.int.min(1)}))
+schema.sdict({"id": schema.int}) % patch.sdict({"id": patch.int.min(1)})
 # schema.sdict({"id": schema.int.min(1)})
 ```
 

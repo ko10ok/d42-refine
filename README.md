@@ -21,16 +21,13 @@ refine(base, schema.str.len(3))
 
 ```python
 from d42 import schema
-from d42_refine import combine, patch, refine
+from d42_refine import patch, refine
 
 base = schema.dict({"user": schema.str})
 
-refine(base, patch.dict({
-    "user": combine(
-        patch.str.contains("user"),
-        patch.str.contains("@"),
-    ),
-}))
+base % patch.dict({
+    "user": patch.str.contains("user") & patch.str.contains("@"),
+})
 # user must contain both "user" and "@"
 ```
 
@@ -56,10 +53,7 @@ from d42_refine import refine
 
 base = schema.dict({"id": schema.int, "name": schema.str})
 
-refine(
-    base,
-    schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)}),
-)
+base % schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
 # schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
 ```
 
@@ -73,9 +67,9 @@ base = schema.dict({
     "name": schema.str,
 })
 
-refine(base, patch.dict({
+base % patch.dict({
     "id": patch.int.max(10),
-}))
+})
 # schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 ```
 
@@ -87,12 +81,12 @@ schema.
 ```python
 base = schema.str
 
-refine(base, refine.combine(
+base % refine.every(
     schema.str.len(10),
     schema.str.contains("a"),
     schema.str.contains("b"),
-))
-# refine.combine(schema.str.len(10), schema.str.contains('a'), schema.str.contains('b'))
+)
+# refine.every(schema.str.len(10), schema.str.contains('a'), schema.str.contains('b'))
 ```
 
 ## The useful bits
@@ -109,11 +103,11 @@ schema), then the completed result is checked for widening.
 
 ```python
 base = schema.int.min(1).max(100)
-refine(base, patch.int.max(10))
+base % patch.int.max(10)
 # schema.int.min(1).max(10)
 
 base = schema.dict({"id": schema.int.min(1), "name": schema.str})
-refine(base, patch.dict({"id": patch.int.max(10)}))
+base % patch.dict({"id": patch.int.max(10)})
 # schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 ```
 
@@ -122,33 +116,29 @@ existing optional key.
 
 ### Schemas are complete, patches are partial
 
-A schema used with `refine` or inside `refine.combine` is treated as a full
+A schema used with `refine` or inside `refine.every` is treated as a full
 schema and must be a narrower schema on its own. A patch inherits omitted
 properties from the base. The same rule applies recursively: a plain schema
 nested inside a patch is complete, while a nested `patch.*` stays partial.
 
 ```python
 base = schema.str.len(5, 10)
-refine(base, patch.str.contains("a"))
+base % patch.str.contains("a")
 # schema.str.contains('a').len(5, 10)
 
-refine(base, refine.combine(
-    schema.str.len(7),
-    patch.str.contains("a"),
-))
+base % (schema.str.len(7) & patch.str.contains("a"))
 ```
 
-### `refine.combine` keeps conditions independent
+### `refine.every` keeps conditions independent
 
 Use it when several narrowing conditions cannot be expressed by one d42 schema.
-Every condition is resolved against the same base.
+Every condition is resolved against the same base. The `&` operator is
+shorthand for combining schemas or patches and is always enabled when
+`d42_refine` is imported; `combine` remains a deprecated alias for `every`.
 
 ```python
 base = schema.str
-refine(base, refine.combine(
-    schema.str.contains("a"),
-    schema.str.contains("b"),
-))
+base % (schema.str.contains("a") & schema.str.contains("b"))
 ```
 
 ### `patch.as_is` keeps the current piece for a schema
@@ -158,14 +148,14 @@ keep every base key while replacing only some of them.
 
 ```python
 base = schema.str.len(1, 500)
-refine(base, patch.str.len(4, patch.as_is))
+base % patch.str.len(4, patch.as_is)
 # schema.str.len(4, 500)
 
 base = schema.dict({"id": schema.int.min(1), "name": schema.str})
-refine(base, schema.dict({
+base % schema.dict({
     **patch.as_is,
     "id": schema.int.min(1).max(10),
-}))
+})
 # schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 ```
 
@@ -179,7 +169,7 @@ allow values outside the first one, refinement is rejected.
 
 ```python
 base = schema.int.min(1)
-refine(base, schema.int)  # RefinementError
+base % schema.int  # RefinementError
 ```
 
 Datetime bounds are compared as values:
@@ -188,24 +178,17 @@ Datetime bounds are compared as values:
 from datetime import datetime
 
 base = schema.datetime.min(datetime(2024, 1, 1))
-refine(base, schema.datetime.min(datetime(2024, 2, 1)))
+base % schema.datetime.min(datetime(2024, 2, 1))
 # schema.datetime.min(datetime(2024, 2, 1))
 
-refine(base, schema.datetime.min(datetime(2023, 1, 1)))
+base % schema.datetime.min(datetime(2023, 1, 1))
 # RefinementError
 ```
 
-### Enable `%` globally
+### `%` is enabled globally
 
-Schema substitution is opt-in. To use `schema % schema` across the suite, enable
-it once in the Vedro config:
-
-```python
-# vedro.config.py
-from d42_refine import enable_schema_substitution
-
-enable_schema_substitution()
-```
+The examples assume schema substitution is already enabled globally, for
+example in the Vedro config. `schema % value` remains ordinary d42 substitution.
 
 ### Data means substitution
 
@@ -214,10 +197,10 @@ leaves inside nested data are still refined rather than converted to data.
 
 ```python
 base = schema.dict({"id": schema.int.min(1)})
-refine(base, {"id": 1})
+base % {"id": 1}
 # schema.dict({"id": schema.int(1).min(1)})
 
-refine(base, {"id": schema.int.min(1).max(10)})
+base % {"id": schema.int.min(1).max(10)}
 # schema.dict({"id": schema.int.min(1).max(10)})
 ```
 
@@ -228,16 +211,14 @@ A nested mismatch points at the exact key or index.
 ```python
 base = schema.dict({"user": schema.dict({"id": schema.int.min(1)})})
 
-refine(
-    base,
-    schema.dict({"user": schema.dict({"id": schema.int.min(0)})}),
-)
+base % schema.dict({"user": schema.dict({"id": schema.int.min(0)})})
 # RefinementError: $['user']['id']: ...
 ```
 
 `RefinementError` covers narrowing failures. Patch construction failures raise
-`PatchConstructionError`, and combinations use `CombineError`,
-`CombineConstructionError`, and `CombineApplicationError`.
+`PatchConstructionError`, and combinations use `EveryError`,
+`EveryConditionError`, and `EveryApplicationError`. Legacy `CombineError`,
+`CombineConstructionError`, and `CombineApplicationError` names remain aliases.
 
 ## More examples
 
@@ -251,35 +232,3 @@ refine(
   without hooks.
 - [Exp types](docs/exp-types.md) — `numeric`, `sdict`, and `unordered`.
 - [Advanced usage](docs/advanced.md) — boolean checks with `is_refinement`.
-
-## Development
-
-```shell
-make install
-make test
-make lint
-make coverage
-```
-
-An LLM-oriented API summary is packaged as `d42_refine/llms.txt`.
-
-## Release
-
-Base version lives in `d42_refine/version`. CI appends `EXT_VERSION` (`a1`,
-`b1`, `rc1`) to it.
-
-```shell
-make tag          # v0.1.0
-make tag-alpha    # v0.1.0a1
-make tag-beta
-make tag-rc
-make push-tags
-```
-
-Publishing uses GitHub OIDC trusted publishing, no PyPI token. Alpha can be
-published manually: Actions → Check and publish → Run workflow → Publish alpha.
-Configure the PyPI trusted publisher environment as `manual-gate` for it.
-
-## License
-
-Apache-2.0

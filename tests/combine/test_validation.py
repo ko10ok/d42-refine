@@ -10,7 +10,7 @@ def _error_text(result: ValidationResult) -> str:
 
 
 def _str_combination() -> CombineSchema:
-    return refine(schema.str, refine.combine(
+    return refine(schema.str, refine.every(
         schema.str.len(10),
         schema.str.contains("a"),
         schema.str.contains("b"),
@@ -18,7 +18,7 @@ def _str_combination() -> CombineSchema:
 
 
 def test_standalone_combine_with_schema_conditions_validates():
-    combination = refine.combine(
+    combination = refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     )
@@ -37,7 +37,7 @@ def test_validation_passes_when_all_conditions_hold():
 
 
 def test_validation_reports_single_failing_condition():
-    combination = refine(schema.str, refine.combine(
+    combination = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
@@ -59,7 +59,7 @@ def test_validation_aggregates_all_failing_conditions():
 
 def test_validation_formats_nested_any_errors():
     base = schema.any(schema.int, schema.str)
-    combination = refine(base, refine.combine(
+    combination = refine(base, refine.every(
         schema.any(schema.int.min(1), schema.str),
         schema.any(schema.int, schema.str.len(2)),
     ))
@@ -71,8 +71,8 @@ def test_validation_formats_nested_any_errors():
 
 
 def test_combine_flattens_nested_and_reports_each_condition():
-    combination = refine(schema.str, refine.combine(
-        refine.combine(schema.str.len(3), schema.str.contains("a")),
+    combination = refine(schema.str, refine.every(
+        refine.every(schema.str.len(3), schema.str.contains("a")),
         schema.str.contains("b"),
     ))
 
@@ -88,7 +88,7 @@ def test_schema_condition_must_narrow_on_its_own():
     base = schema.str.len(5, 10)
 
     with raises(RefinementError):
-        refine(base, refine.combine(
+        refine(base, refine.every(
             schema.str.len(6),
             schema.str.contains("a"),
         ))
@@ -97,7 +97,7 @@ def test_schema_condition_must_narrow_on_its_own():
 def test_patch_condition_inherits_the_base():
     base = schema.str.len(5, 10)
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         schema.str.len(6),
         patch.str.contains("a"),
     ))
@@ -108,7 +108,7 @@ def test_patch_condition_inherits_the_base():
 
 def test_condition_error_has_index_and_nested_path():
     base = schema.dict({"x": schema.int.min(1).max(10)})
-    combination = refine.combine(
+    combination = refine.every(
         patch.dict({"x": patch.int.min(0)}),
         patch.dict({"x": patch.int.max(10)}),
     )
@@ -123,7 +123,7 @@ def test_condition_error_has_index_and_nested_path():
 
 
 def test_unresolved_patch_validation_raises():
-    combination = refine.combine(
+    combination = refine.every(
         patch.str.len(3),
         patch.str.contains("a"),
     )

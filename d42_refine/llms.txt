@@ -6,7 +6,7 @@ Schema refinement for d42.
 
 Narrow by choosing a fully described subschema, or refine checks in place.
 Complete schemas can be intersected with `%`, and independent checks can be
-combined with `refine.combine(...)`.
+combined with `refine.every(...)`.
 
 `refine(base, narrow_schema)` treats the second argument as a complete schema.
 `refine(current, narrow_patch)` uses `current` as the base and inherits omitted
@@ -17,15 +17,16 @@ parts.
 ```python
 from d42 import schema
 from d42_refine import (
-    CombineApplicationError,
-    CombineConstructionError,
-    CombineError,
+    EveryApplicationError,
+    EveryConditionError,
+    EveryError,
     CombineSchema,
     Patch,
     PatchConstructionError,
     RefinementError,
     Refiner,
     combine,
+    every,
     disable_schema_substitution,
     enable_schema_substitution,
     is_enabled,
@@ -43,9 +44,12 @@ from d42_refine import (
   inherited.
 - `refine(schema, value) -> Schema` — data substitution, but schema leaves
   inside nested data are refined instead of being converted to data.
-- `refine.combine(c1, c2, ...)` / `combine(...)` — combine schemas or patches
+- `refine.every(c1, c2, ...)` / `every(...)` / `left & right` — combine schemas or patches
   into a `CombineSchema` whose value must satisfy every condition. One
-  condition collapses to itself; nested combinations are flattened.
+  condition collapses to itself; nested combinations are flattened. `&` works
+  for schemas, patches, and mixed operands and is always enabled when
+  `d42_refine` is imported. `combine(...)` / `refine.combine(...)` are
+  deprecated aliases for `every`.
 - `patch.int`, `patch.float`, `patch.str`, `patch.bytes`, `patch.bool`,
   `patch.none`, `patch.date`, `patch.datetime`, `patch.uuid4`, `patch.list`,
   `patch.dict`, `patch.any` — partial schemas. `patch.custom(schema_instance)`
@@ -62,12 +66,14 @@ from d42_refine import (
   starts with a path such as `$['items'][0]: ...`.
 - `PatchConstructionError` — invalid patch construction (for example
   `patch.as_is` inside `patch.dict`). Subclass of `ValueError`.
-- `CombineError` — a resolved combination can not be narrowed. Subclass of
+- `EveryError` — a resolved combination can not be narrowed. Subclass of
   `RefinementError`.
-- `CombineConstructionError` — invalid conditions passed to `combine`.
-  Subclass of `CombineError`, `ValueError`, and `TypeError`.
-- `CombineApplicationError` — an unresolved combination is validated,
-  substituted, or faked. Subclass of `CombineError` and `TypeError`.
+- `EveryConditionError` — invalid conditions passed to `every`.
+  Subclass of `EveryError`, `ValueError`, and `TypeError`.
+- `EveryApplicationError` — an unresolved combination is validated,
+  substituted, or faked. Subclass of `EveryError` and `TypeError`.
+- `CombineError`, `CombineConstructionError`, and `CombineApplicationError`
+  are compatibility aliases for the corresponding `Every*` errors.
 - `enable_schema_substitution()` — enables `schema % schema` and
   `schema % patch`. Off by default; stays enabled globally until
   `disable_schema_substitution()`.
@@ -87,22 +93,16 @@ refine(
 )
 # schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
 
-refine(
-    schema.dict({"id": schema.int.min(1).max(100), "name": schema.str}),
-    patch.dict({"id": patch.int.max(10)}),
-)
+schema.dict({"id": schema.int.min(1).max(100), "name": schema.str}) % patch.dict({"id": patch.int.max(10)})
 # schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 
-refine(
-    schema.dict({"id": schema.int.min(1), "name": schema.str}),
-    schema.dict({**patch.as_is, "id": schema.int.min(1).max(10)}),
-)
+schema.dict({"id": schema.int.min(1), "name": schema.str}) % schema.dict({**patch.as_is, "id": schema.int.min(1).max(10)})
 # schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 
-refine(schema.str, schema.any(schema.str("3"), schema.str("4")))
+schema.str % schema.any(schema.str("3"), schema.str("4"))
 # schema.any(schema.str("3"), schema.str("4"))
 
-refine(schema.int, 5)  # schema.int(5)
+schema.int % 5  # schema.int(5)
 ```
 
 ## Semantics
@@ -121,14 +121,14 @@ refine(schema.int, 5)  # schema.int(5)
 - Nested dispatch: a plain schema nested inside a patch is complete, while a
   nested `patch.*` remains partial. Raw data nested inside data or patches is
   substituted, but schema leaves are refined at every level.
-- `combine`: every condition is resolved independently against the base. Schema
+- `every`: every condition is resolved independently against the base. Schema
   conditions are complete and must not widen on their own; patch conditions are
   completed first and then strictly refined. Validation checks all conditions and
   aggregates errors with `Schema N:` numbering; `$[i]` marks the failing
   condition during resolution. Substitution and patches apply to every
   member. Refining a resolved combination with a same-kind schema adds a
   condition (a wider one is a no-op); an incompatible kind raises
-  `CombineError`. `fake` is not supported.
+  `EveryError`. `fake` is not supported.
 - Aliases are preserved.
 - No implicit cross-type coercion: `bool` is not `int`, `int` is not `float`,
   `date` is not `datetime`, `str` is not `bytes`.
@@ -166,7 +166,7 @@ import district42_exp_types.numeric  # noqa: F401
 from d42 import schema
 from d42_refine import refine
 
-refine(schema.numeric.min(1), schema.numeric.min(5))
+schema.numeric.min(1) % schema.numeric.min(5)
 ```
 
 `patch.numeric`, `patch.sdict`, and `patch.unordered` raise

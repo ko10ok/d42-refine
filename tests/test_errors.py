@@ -3,12 +3,12 @@ from d42.substitution.errors import SubstitutionError
 from pytest import raises
 
 from d42_refine import (
-    CombineApplicationError,
-    CombineConstructionError,
-    CombineError,
+    EveryApplicationError,
+    EveryConditionError,
+    EveryError,
     PatchConstructionError,
     RefinementError,
-    combine,
+    every,
     patch,
     refine,
 )
@@ -44,26 +44,34 @@ def test_patch_application_error_is_refinement_error():
     assert not isinstance(exception.value, PatchConstructionError)
 
 
-def test_combine_construction_errors_are_separate():
-    with raises(CombineConstructionError):
-        combine()
+def test_legacy_combine_error_names_are_aliases():
+    from d42_refine import CombineApplicationError, CombineConstructionError, CombineError
 
-    with raises(CombineConstructionError):
-        combine(42)
+    assert CombineError is EveryError
+    assert CombineConstructionError is EveryConditionError
+    assert CombineApplicationError is EveryApplicationError
+
+
+def test_combine_construction_errors_are_separate():
+    with raises(EveryConditionError):
+        every()
+
+    with raises(EveryConditionError):
+        every(42)
 
 
 def test_combine_application_error_for_unresolved_combination():
-    unresolved = combine(patch.str.len(3), patch.str.contains("a"))
+    unresolved = every(patch.str.len(3), patch.str.contains("a"))
 
-    with raises(CombineApplicationError):
+    with raises(EveryApplicationError):
         validate(unresolved, "abc")
 
 
 def test_combine_resolution_error_is_combine_error():
     base = schema.str.len(5, 10)
 
-    with raises(CombineError) as exception:
-        refine(base, combine(
+    with raises(EveryError) as exception:
+        refine(base, every(
             schema.str.len(7),
             schema.str,
         ))
@@ -72,12 +80,12 @@ def test_combine_resolution_error_is_combine_error():
 
 
 def test_combine_base_patch_error_is_combine_error():
-    base = refine.combine(
+    base = refine.every(
         schema.int.min(1),
         schema.int.max(10),
     )
 
-    with raises(CombineError) as exception:
+    with raises(EveryError) as exception:
         refine(base, patch.int(11))
 
     assert "$[1]" in str(exception.value)

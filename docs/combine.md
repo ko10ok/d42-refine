@@ -1,8 +1,13 @@
 # Combining conditions
 
-`refine.combine(...)` applies several narrowing conditions to the same base
+`refine.every(...)` applies several narrowing conditions to the same base
 without collapsing them into one schema. A value must satisfy every condition.
 This is useful when no single d42 schema can express the intersection.
+
+The `&` operator is shorthand for `refine.every(left, right)` and works with
+schemas, patches, and mixed operands. It is always enabled when `d42_refine`
+is imported. `combine(...)` and `refine.combine(...)` remain available as
+deprecated aliases for `every`.
 
 ```python
 from d42 import schema, validate
@@ -14,11 +19,11 @@ from d42_refine import RefinementError, patch, refine
 ### Independent checks on one value
 
 ```python
-result = refine(schema.str, refine.combine(
+result = schema.str % refine.every(
     schema.str.len(10),
     schema.str.contains("a"),
     schema.str.contains("b"),
-))
+)
 
 assert not validate(result, "abcdefghij").has_errors()
 assert validate(result, "abcdefghi").has_errors()   # wrong length
@@ -30,10 +35,7 @@ assert validate(result, "bcdefghijk").has_errors()  # no "a"
 ```python
 base = schema.str.len(5, 10)
 
-result = refine(base, refine.combine(
-    patch.str.len(7),
-    patch.str.contains("a"),
-))
+result = base % (patch.str.len(7) & patch.str.contains("a"))
 # both patches are resolved independently against base
 
 assert not validate(result, "abcdefg").has_errors()
@@ -42,24 +44,14 @@ assert validate(result, "abcdefgh").has_errors()  # len is 8
 
 ### A single condition collapses
 
-```python
-condition = schema.str.len(3)
+Passing one condition to `every(...)` returns it unchanged:
+`refine.every(condition) is condition`.
 
-refine.combine(condition) is condition  # True
-```
-
-### Nested combinations are flattened
+### Chained conditions are flattened
 
 ```python
-refine.combine(
-    schema.str.len(3),
-    refine.combine(schema.str.contains("a"), schema.str.contains("b")),
-)
-# refine.combine(
-#     schema.str.len(3),
-#     schema.str.contains("a"),
-#     schema.str.contains("b"),
-# )
+schema.str.len(3) & schema.str.contains("a") & schema.str.contains("b")
+# one combined condition with three members
 ```
 
 ### Schemas are complete, patches are partial
@@ -70,16 +62,10 @@ completed with the base first, so it inherits omitted properties.
 ```python
 base = schema.str.len(5, 10)
 
-refine(base, refine.combine(
-    schema.str.len(7),
-    patch.str.contains("a"),
-))
+base % (schema.str.len(7) & patch.str.contains("a"))
 # schema.str.len(7) is complete, patch.str.contains("a") inherits len(5, 10)
 
-refine(base, refine.combine(
-    schema.str.len(7),
-    schema.str.contains("a"),
-))
+base % (schema.str.len(7) & schema.str.contains("a"))
 # RefinementError: schema.str.contains("a") also allows shorter strings
 ```
 
@@ -89,11 +75,9 @@ patches are partial.
 ### Validation reports all failing conditions
 
 ```python
-result = refine(schema.str, refine.combine(
-    schema.str.len(3),
-    schema.str.contains("a"),
-    schema.str.contains("b"),
-))
+result = schema.str % (
+    schema.str.len(3) & schema.str.contains("a") & schema.str.contains("b")
+)
 
 validate(result, "xy")
 # Value at _ does not satisfy all combined schemas:
@@ -108,22 +92,16 @@ index.
 ### Resolution errors point at the condition
 
 ```python
-refine(schema.str("abc"), refine.combine(
-    patch.str.len(3),
-    patch.str.contains("d"),
-))
+schema.str("abc") % (patch.str.len(3) & patch.str.contains("d"))
 # RefinementError: $[1]: ...
 ```
 
 ### Patches apply to every member
 
 ```python
-combination = refine(schema.int, refine.combine(
-    schema.int.min(1),
-    schema.int.max(10),
-))
+combination = schema.int % (schema.int.min(1) & schema.int.max(10))
 
-refine(combination, patch.int(5))
+combination % patch.int(5)
 # the pinned value 5 must satisfy both members
 ```
 
@@ -133,34 +111,33 @@ Substitution works the same way: the value is substituted into every member.
 
 A resolved combination can itself be narrowed. A schema of the same kind adds
 a condition; a wider schema of the same kind leaves the combination unchanged;
-an incompatible kind raises `CombineError` instead of building an empty
+an incompatible kind raises `EveryError` instead of building an empty
 intersection.
 
 ```python
-combination = refine(schema.int, refine.combine(
-    schema.int.min(1),
-    schema.int.max(10),
-))
+combination = schema.int % (schema.int.min(1) & schema.int.max(10))
 
-refine(combination, schema.int.min(5).max(8))
+combination % schema.int.min(5).max(8)
 # the accepted range becomes 5..8
 
-refine(combination, schema.int)
+combination % schema.int
 # unchanged: 1..10
 
-refine(combination, schema.str)
-# CombineError: incompatible schema kind
+combination % schema.str
+# EveryError: incompatible schema kind
 ```
 
 ## Things to know
 
 - Conditions must be applied to a base first. An unresolved combination that
-  still contains patches raises `CombineApplicationError` (a `TypeError`) when
+  still contains patches raises `EveryApplicationError` (a `TypeError`) when
   validated, substituted, or faked.
-- `refine.combine()` with no conditions or invalid conditions raises
-  `CombineConstructionError` (a `ValueError` and `TypeError`).
-- A resolved combination that can not be narrowed raises `CombineError` (a
-  `RefinementError`).
+- `refine.every()` with no conditions or invalid conditions raises
+  `EveryConditionError` (a `ValueError` and `TypeError`).
+- A resolved combination that can not be narrowed raises `EveryError` (a
+  `RefinementError`). The old `CombineError`,
+  `CombineConstructionError`, and `CombineApplicationError` names remain
+  available as aliases.
 - `patch.as_is`, `patch.absent`, `patch.required`, and raw data are rejected as
   conditions.
 - Empty intersections are allowed at construction time; they are not detected

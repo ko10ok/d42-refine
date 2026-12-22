@@ -4,7 +4,7 @@ import pytest
 from d42 import schema, validate
 from pytest import raises
 
-from d42_refine import CombineConstructionError, CombineSchema, combine, patch, refine
+from d42_refine import CombineSchema, EveryConditionError, every, patch, refine
 
 
 def test_and_operator_combines_schemas():
@@ -14,7 +14,7 @@ def test_and_operator_combines_schemas():
     result = left & right
 
     assert isinstance(result, CombineSchema)
-    assert result == combine(left, right)
+    assert result == every(left, right)
     assert result.props.types == (left, right)
 
 
@@ -34,7 +34,7 @@ def test_and_operator_combines_patches():
     result = left & right
 
     assert isinstance(result, CombineSchema)
-    assert result == combine(left, right)
+    assert result == every(left, right)
 
 
 def test_and_operator_patch_combine_applies_to_base():
@@ -54,7 +54,7 @@ def test_and_operator_combines_schema_and_patch():
     result = left & right
 
     assert isinstance(result, CombineSchema)
-    assert result == combine(left, right)
+    assert result == every(left, right)
 
 
 def test_and_operator_combines_patch_and_schema():
@@ -64,7 +64,7 @@ def test_and_operator_combines_patch_and_schema():
     result = left & right
 
     assert isinstance(result, CombineSchema)
-    assert result == combine(left, right)
+    assert result == every(left, right)
 
 
 def test_and_operator_schema_patch_combine_applies_to_base():
@@ -85,7 +85,26 @@ def test_and_operator_flattens_chained_conditions():
 
     result = first & second & third
 
-    assert result == combine(first, second, third)
+    assert result == every(first, second, third)
+    assert result.props.types == (first, second, third)
+
+
+@pytest.mark.parametrize(("first", "second", "third"), [
+    (schema.str.len(3), schema.str.contains("a"), schema.str.contains("b")),
+    (patch.str.len(3), patch.str.contains("a"), patch.str.contains("b")),
+    (schema.str.len(3), schema.str.contains("a"), patch.str.contains("b")),
+    (patch.str.len(3), patch.str.contains("a"), schema.str.contains("b")),
+    (schema.str.len(3), patch.str.contains("a"), schema.str.contains("b")),
+    (patch.str.len(3), schema.str.contains("a"), patch.str.contains("b")),
+    (schema.str.len(3), patch.str.contains("a"), patch.str.contains("b")),
+    (patch.str.len(3), schema.str.contains("a"), schema.str.contains("b")),
+])
+def test_and_operator_chains_three_conditions_without_parens(
+        first: Any, second: Any, third: Any):
+    result = first & second & third
+
+    assert isinstance(result, CombineSchema)
+    assert result == every(first, second, third)
     assert result.props.types == (first, second, third)
 
 
@@ -94,9 +113,9 @@ def test_and_operator_flattens_nested_combine_on_the_left():
     second = schema.str.contains("a")
     third = schema.str.contains("b")
 
-    result = combine(first, second) & third
+    result = every(first, second) & third
 
-    assert result == combine(first, second, third)
+    assert result == every(first, second, third)
 
 
 def test_and_operator_flattens_nested_combine_on_the_right():
@@ -104,9 +123,9 @@ def test_and_operator_flattens_nested_combine_on_the_right():
     second = schema.str.contains("a")
     third = schema.str.contains("b")
 
-    result = first & combine(second, third)
+    result = first & every(second, third)
 
-    assert result == combine(first, second, third)
+    assert result == every(first, second, third)
 
 
 def test_and_operator_does_not_mutate_inputs():
@@ -117,14 +136,14 @@ def test_and_operator_does_not_mutate_inputs():
 
     assert left == schema.int.min(1)
     assert right == schema.int.max(10)
-    assert result == combine(schema.int.min(1), schema.int.max(10))
+    assert result == every(schema.int.min(1), schema.int.max(10))
 
 
 def test_and_operator_rejects_as_is():
-    with raises(CombineConstructionError, match="as_is"):
+    with raises(EveryConditionError, match="as_is"):
         schema.int & patch.as_is
 
-    with raises(CombineConstructionError, match="as_is"):
+    with raises(EveryConditionError, match="as_is"):
         patch.as_is & schema.int
 
 
@@ -137,5 +156,5 @@ def test_and_operator_rejects_as_is():
     (patch.absent, schema.int),
 ])
 def test_and_operator_rejects_unsupported_operands(left: Any, right: Any):
-    with raises(CombineConstructionError, match="schema or patch"):
+    with raises(EveryConditionError, match="schema or patch"):
         left & right

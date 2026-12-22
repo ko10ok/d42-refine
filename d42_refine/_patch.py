@@ -285,6 +285,16 @@ class Patch:
         if not isinstance(value, int):
             raise make_invalid_type_error(self.schema, value, (int,))
 
+    def __and__(self, other: Any) -> Any:
+        from ._combine import every
+
+        return every(self, other)
+
+    def __rand__(self, other: Any) -> Any:
+        from ._combine import every
+
+        return every(other, self)
+
     def __repr__(self) -> str:
         return f"patch({self.schema!r})"
 

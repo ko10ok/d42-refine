@@ -25,7 +25,7 @@ def schema_operator() -> Iterator[None]:
 
 
 def test_operator_combine(schema_operator: Any):
-    result = schema.str % refine.combine(
+    result = schema.str % refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     )
@@ -36,21 +36,21 @@ def test_operator_combine(schema_operator: Any):
 def test_operator_and_refine_combine_are_equivalent(schema_operator: Any):
     conditions = (schema.str.len(3), schema.str.contains("a"))
 
-    via_operator = schema.str % refine.combine(*conditions)
-    via_refine = refine(schema.str, refine.combine(*conditions))
+    via_operator = schema.str % refine.every(*conditions)
+    via_refine = refine(schema.str, refine.every(*conditions))
 
     assert via_operator == via_refine
 
 
 def test_single_condition_collapses_on_application():
-    result = refine(schema.str, refine.combine(schema.str.len(3)))
+    result = refine(schema.str, refine.every(schema.str.len(3)))
 
     assert result == schema.str.len(3)
     assert not isinstance(result, CombineSchema)
 
 
 def test_combine_with_duplicate_conditions():
-    result = refine(schema.str, refine.combine(
+    result = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.len(3),
     ))
@@ -62,7 +62,7 @@ def test_combine_with_duplicate_conditions():
 def test_conditions_are_resolved_independently_from_base():
     base = schema.str.len(5, 10)
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         patch.str.len(7),
         patch.str.contains("a"),
     ))
@@ -73,7 +73,7 @@ def test_conditions_are_resolved_independently_from_base():
 
 
 def test_combine_accepts_mixed_schema_and_patch_conditions():
-    result = refine(schema.str, refine.combine(
+    result = refine(schema.str, refine.every(
         schema.str.len(3),
         patch.str.contains("a"),
     ))
@@ -86,7 +86,7 @@ def test_combine_accepts_mixed_schema_and_patch_conditions():
 
 def test_patch_conditions_do_not_cascade():
     base = schema.str.len(5, 10)
-    combination = refine.combine(
+    combination = refine.every(
         patch.str.len(7),
         patch.str.len(8),
     )
@@ -101,7 +101,7 @@ def test_patch_conditions_do_not_cascade():
 def test_patch_conditions_resolve_against_fixed_value_base():
     base = schema.int(5)
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         patch.int.min(1),
         patch.int.max(10),
     ))
@@ -113,7 +113,7 @@ def test_patch_conditions_resolve_against_fixed_value_base():
 
 def test_fixed_value_base_rejects_incompatible_patch_condition_with_index():
     base = schema.str("abc")
-    combination = refine.combine(
+    combination = refine.every(
         patch.str.len(3),
         patch.str.contains("d"),
     )
@@ -126,7 +126,7 @@ def test_fixed_value_base_rejects_incompatible_patch_condition_with_index():
 
 def test_patch_value_condition_outside_base_raises_with_condition_index():
     base = schema.int.min(5)
-    combination = refine.combine(
+    combination = refine.every(
         patch.int.min(5),
         patch.int(4),
     )
@@ -139,7 +139,7 @@ def test_patch_value_condition_outside_base_raises_with_condition_index():
 
 def test_widening_condition_raises_with_condition_index():
     base = schema.str.len(5, 10)
-    combination = refine.combine(
+    combination = refine.every(
         schema.str.len(7),
         schema.str,
     )
@@ -152,7 +152,7 @@ def test_widening_condition_raises_with_condition_index():
 
 
 def test_is_refinement_with_combine_as_base():
-    base = refine(schema.str, refine.combine(
+    base = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
@@ -165,7 +165,7 @@ def test_is_refinement_with_combine_as_base():
 
 
 def test_is_refinement_with_combine_as_base_and_patch():
-    base = refine(schema.int, refine.combine(
+    base = refine(schema.int, refine.every(
         schema.int.min(1),
         schema.int.max(10),
     ))
@@ -175,7 +175,7 @@ def test_is_refinement_with_combine_as_base_and_patch():
 
 
 def test_is_refinement_with_unresolved_combine_as_base_is_false():
-    unresolved = refine.combine(
+    unresolved = refine.every(
         patch.str.len(3),
         patch.str.contains("a"),
     )
@@ -207,7 +207,7 @@ def test_refine_requires_narrow_argument():
 
 
 def test_operator_patch_on_combine(schema_operator: Any):
-    combination = refine(schema.int, refine.combine(
+    combination = refine(schema.int, refine.every(
         schema.int.min(1),
         schema.int.max(10),
     ))
@@ -220,18 +220,18 @@ def test_operator_patch_on_combine(schema_operator: Any):
 
 def test_combine_refine_does_not_mutate_inputs():
     base = schema.int
-    narrow = refine.combine(schema.int.min(1), schema.int.max(10))
+    narrow = refine.every(schema.int.min(1), schema.int.max(10))
 
     res = refine(base, narrow)
 
     assert base == schema.int
-    assert narrow == refine.combine(schema.int.min(1), schema.int.max(10))
+    assert narrow == refine.every(schema.int.min(1), schema.int.max(10))
 
     assert isinstance(res, CombineSchema)
 
 
 def test_combine_patch_list_ellipsis_on_unconstrained_base():
-    result = refine(schema.list, refine.combine(
+    result = refine(schema.list, refine.every(
         patch.list([...]),
         schema.list.len(2),
     ))
@@ -242,7 +242,7 @@ def test_combine_patch_list_ellipsis_on_unconstrained_base():
 
 
 def test_combine_patch_list_as_is_on_wildcard_base():
-    result = refine(schema.list([...]), refine.combine(
+    result = refine(schema.list([...]), refine.every(
         patch.list([patch.as_is]),
         schema.list.len(2),
     ))

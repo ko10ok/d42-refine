@@ -186,12 +186,12 @@ def test_list_data_refinement_body_with_patch_inside_zone():
 def test_list_data_can_contain_combine_schema():
     with given:
         base = schema.list(schema.int)
-        narrow = [refine.combine(schema.int.min(1), schema.int.max(5))]
+        narrow = [refine.every(schema.int.min(1), schema.int.max(5))]
 
     with when:
         res = refine(base, narrow)
 
     with then:
         assert res == schema.list([
-            refine.combine(schema.int.min(1), schema.int.max(5)),
+            refine.every(schema.int.min(1), schema.int.max(5)),
         ])

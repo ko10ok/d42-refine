@@ -6,7 +6,7 @@ from d42_refine import is_refinement, patch, refine
 
 
 def test_int_combine():
-    result = refine(schema.int, refine.combine(
+    result = refine(schema.int, refine.every(
         schema.int.min(1),
         schema.int.max(10),
     ))
@@ -17,7 +17,7 @@ def test_int_combine():
 
 
 def test_float_combine():
-    result = refine(schema.float, refine.combine(
+    result = refine(schema.float, refine.every(
         schema.float.min(1.5),
         schema.float.max(2.5),
     ))
@@ -30,7 +30,7 @@ def test_float_combine():
 def test_datetime_combine():
     minimum = datetime(2024, 1, 1, 12, 0)
     maximum = datetime(2024, 12, 31, 12, 0)
-    result = refine(schema.datetime, refine.combine(
+    result = refine(schema.datetime, refine.every(
         schema.datetime.min(minimum),
         schema.datetime.max(maximum),
     ))
@@ -41,7 +41,7 @@ def test_datetime_combine():
 
 
 def test_str_length_and_contains_combine():
-    result = refine(schema.str, refine.combine(
+    result = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
@@ -52,7 +52,7 @@ def test_str_length_and_contains_combine():
 
 
 def test_str_two_contains_combine():
-    result = refine(schema.str, refine.combine(
+    result = refine(schema.str, refine.every(
         schema.str.contains("a"),
         schema.str.contains("b"),
     ))
@@ -63,7 +63,7 @@ def test_str_two_contains_combine():
 
 
 def test_str_alphabet_and_contains_combine():
-    result = refine(schema.str, refine.combine(
+    result = refine(schema.str, refine.every(
         schema.str.alphabet("abc"),
         schema.str.contains("ab"),
     ))
@@ -74,7 +74,7 @@ def test_str_alphabet_and_contains_combine():
 
 
 def test_bytes_combine():
-    result = refine(schema.bytes, refine.combine(
+    result = refine(schema.bytes, refine.every(
         schema.bytes.len(1, ...),
         schema.bytes.len(..., 3),
     ))
@@ -87,7 +87,7 @@ def test_bytes_combine():
 def test_list_combine():
     base = schema.list(schema.int)
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         patch.list.len(2),
         patch.list(patch.int.min(1)),
     ))
@@ -100,7 +100,7 @@ def test_list_combine():
 def test_dict_combine_different_keys():
     base = schema.dict({"id": schema.int, "name": schema.str})
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         schema.dict({"id": schema.int.min(1), "name": schema.str}),
         schema.dict({"id": schema.int, "name": schema.str.len(2)}),
     ))
@@ -113,7 +113,7 @@ def test_dict_combine_different_keys():
 def test_dict_combine_same_key():
     base = schema.dict({"x": schema.str})
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         schema.dict({"x": schema.str.len(3)}),
         schema.dict({"x": schema.str.contains("a")}),
     ))
@@ -126,7 +126,7 @@ def test_dict_combine_same_key():
 def test_any_combine():
     base = schema.any(schema.int, schema.str)
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         schema.any(schema.int.min(1), schema.str),
         schema.any(schema.int, schema.str.len(2)),
     ))
@@ -141,7 +141,7 @@ def test_any_combine():
 def test_alias_combine():
     base = schema.alias("UserId", schema.int.min(1))
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         patch.int.min(5),
         patch.int.max(10),
     ))
@@ -154,7 +154,7 @@ def test_alias_combine():
 def test_any_base_with_patch_conditions_combine():
     base = schema.any(schema.int, schema.str)
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         patch.int.min(1),
         patch.int.max(10),
     ))
@@ -168,7 +168,7 @@ def test_any_base_with_patch_conditions_combine():
 def test_alias_base_with_patch_conditions_combine():
     base = schema.alias("UserId", schema.int.min(1))
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         patch.int.min(5),
         patch.int.max(10),
     ))
@@ -181,7 +181,7 @@ def test_alias_base_with_patch_conditions_combine():
 def test_dict_base_with_patch_conditions_combine():
     base = schema.dict({"x": schema.str})
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         patch.dict({"x": patch.str.len(3)}),
         patch.dict({"x": patch.str.contains("a")}),
     ))
@@ -194,7 +194,7 @@ def test_dict_base_with_patch_conditions_combine():
 def test_list_base_with_patch_conditions_combine():
     base = schema.list(schema.int)
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         patch.list.len(2),
         patch.list(patch.int.min(1)),
     ))
@@ -210,7 +210,7 @@ def test_combine_patch_conditions_support_as_is():
         "name": schema.str,
     })
 
-    result = refine(base, refine.combine(
+    result = refine(base, refine.every(
         patch.dict({"id": patch.int.max(5)}),
         patch.dict({"name": patch.str.len(3)}),
     ))
@@ -222,8 +222,8 @@ def test_combine_patch_conditions_support_as_is():
 
 def test_is_refinement_with_combine():
     base = schema.str.len(5, 10)
-    valid = refine.combine(schema.str.len(7), patch.str.contains("a"))
-    invalid = refine.combine(schema.str.len(7), schema.str.contains("a"))
+    valid = refine.every(schema.str.len(7), patch.str.contains("a"))
+    invalid = refine.every(schema.str.len(7), schema.str.contains("a"))
 
     assert is_refinement(base, valid)
     assert not is_refinement(base, invalid)

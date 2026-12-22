@@ -5,7 +5,7 @@ from d42_refine import CombineSchema, RefinementError, patch, refine
 
 
 def test_refine_plain_base_with_combine():
-    result = refine(schema.str, refine.combine(
+    result = refine(schema.str, refine.every(
         patch.str.len(3),
         patch.str.contains("a"),
     ))
@@ -16,7 +16,7 @@ def test_refine_plain_base_with_combine():
 
 
 def test_refine_combine_with_patch():
-    combination = refine(schema.int, refine.combine(
+    combination = refine(schema.int, refine.every(
         schema.int.min(1),
         schema.int.max(10),
     ))
@@ -29,7 +29,7 @@ def test_refine_combine_with_patch():
 
 
 def test_refine_combine_with_plain_schema():
-    combination = refine(schema.str, refine.combine(
+    combination = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
@@ -42,7 +42,7 @@ def test_refine_combine_with_plain_schema():
 
 
 def test_patch_on_combine_is_applied_to_each_member():
-    combination = refine(schema.str, refine.combine(
+    combination = refine(schema.str, refine.every(
         schema.str.contains("a"),
         schema.str.contains("b"),
     ))
@@ -58,7 +58,7 @@ def test_patch_on_combine_is_applied_to_each_member():
 def test_combine_nested_in_dict_patch():
     base = schema.dict({"name": schema.str})
     partial = patch.dict({
-        "name": refine.combine(
+        "name": refine.every(
             schema.str.len(3),
             schema.str.contains("a"),
         ),
@@ -74,7 +74,7 @@ def test_combine_nested_in_dict_patch():
 def test_combine_nested_in_list_patch():
     base = schema.list([schema.str])
     partial = patch.list([
-        refine.combine(
+        refine.every(
             schema.str.len(3),
             schema.str.contains("a"),
         ),
@@ -88,19 +88,19 @@ def test_combine_nested_in_list_patch():
 
 
 def test_repeated_combining_does_not_create_nested_combine_schemas():
-    first = refine(schema.str, refine.combine(
+    first = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
 
-    second = refine(first, refine.combine(schema.str.contains("b")))
+    second = refine(first, refine.every(schema.str.contains("b")))
 
     assert len(second.props.types) == 3
     assert all(not isinstance(item, CombineSchema) for item in second.props.types)
 
 
 def test_combine_as_base_with_plain_schema_adds_condition():
-    first = refine(schema.str, refine.combine(
+    first = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
@@ -112,12 +112,12 @@ def test_combine_as_base_with_plain_schema_adds_condition():
 
 
 def test_combine_as_base_with_combine_flattens_conditions():
-    first = refine(schema.str, refine.combine(
+    first = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
 
-    second = refine(first, refine.combine(
+    second = refine(first, refine.every(
         schema.str.contains("b"),
         schema.str.contains("c"),
     ))
@@ -126,7 +126,7 @@ def test_combine_as_base_with_combine_flattens_conditions():
 
 
 def test_combine_as_base_with_wider_schema_does_not_expand():
-    first = refine(schema.str, refine.combine(
+    first = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
@@ -141,7 +141,7 @@ def test_combine_as_base_with_wider_schema_does_not_expand():
 
 
 def test_patch_value_on_combine_is_applied_to_each_member():
-    combination = refine(schema.int, refine.combine(
+    combination = refine(schema.int, refine.every(
         schema.int.min(1),
         schema.int.max(10),
     ))
@@ -154,7 +154,7 @@ def test_patch_value_on_combine_is_applied_to_each_member():
 
 
 def test_patch_on_combine_widening_raises_with_member_index():
-    combination = refine(schema.str, refine.combine(
+    combination = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
@@ -166,7 +166,7 @@ def test_patch_on_combine_widening_raises_with_member_index():
 
 
 def test_patch_on_combine_nested_error_has_index_and_path():
-    combination = refine(schema.dict({"x": schema.str.len(3)}), refine.combine(
+    combination = refine(schema.dict({"x": schema.str.len(3)}), refine.every(
         patch.dict({"x": patch.str.len(3)}),
         patch.dict({"x": patch.str.contains("a")}),
     ))
@@ -181,7 +181,7 @@ def test_patch_on_combine_nested_error_has_index_and_path():
 
 
 def test_patch_unresolved_combine_raises():
-    unresolved = refine.combine(
+    unresolved = refine.every(
         patch.str.len(3),
         patch.str.contains("a"),
     )
@@ -191,7 +191,7 @@ def test_patch_unresolved_combine_raises():
 
 
 def test_refine_unresolved_combine_raises():
-    unresolved = refine.combine(
+    unresolved = refine.every(
         patch.str.len(3),
         patch.str.contains("a"),
     )
@@ -201,11 +201,11 @@ def test_refine_unresolved_combine_raises():
 
 
 def test_refine_combine_with_unresolved_patch_combine_raises():
-    current = refine(schema.str, refine.combine(
+    current = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
-    patch_combine = refine.combine(
+    patch_combine = refine.every(
         patch.str.contains("b"),
         patch.str.contains("c"),
     )
@@ -215,11 +215,11 @@ def test_refine_combine_with_unresolved_patch_combine_raises():
 
 
 def test_refine_combine_with_combine_of_schemas_flattens():
-    current = refine.combine(
+    current = refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     )
-    patch_combine = refine.combine(
+    patch_combine = refine.every(
         schema.str.contains("b"),
         schema.str.contains("c"),
     )
@@ -234,7 +234,7 @@ def test_refine_combine_with_combine_of_schemas_flattens():
 
 def test_nested_combine_as_base_patched_inside_dict():
     base = schema.dict({
-        "x": refine.combine(
+        "x": refine.every(
             schema.str.len(3),
             schema.str.contains("a"),
         ),

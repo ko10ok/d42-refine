@@ -10,7 +10,6 @@ Implement `__d42_refine__` to teach a schema how to narrow another schema:
 from d42.declaration import Props, Schema
 from d42_refine import make_refinement_error
 
-
 class BoxSchema(Schema[Props]):
     def __init__(self, item):
         super().__init__(Props({"item": item}))
@@ -85,7 +84,7 @@ class BoxSchema(Schema[BoxProps]):
   patch.
 
 ```python
-refine(current_box, patch.custom(BoxSchema(BoxProps({"min": 5}))))
+current_box % patch.custom(BoxSchema(BoxProps({"min": 5})))
 ```
 
 ### Full patch hook
@@ -129,7 +128,7 @@ This is what callers can rely on.
 Same class and props — no-op:
 
 ```python
-refine(custom(1), custom(1))  # custom(1)
+custom(1) % custom(1)  # custom(1)
 ```
 
 ### Nested schemas
@@ -137,10 +136,10 @@ refine(custom(1), custom(1))  # custom(1)
 Equal nested leaves work; narrowing them does not:
 
 ```python
-refine(schema.dict({"x": custom(1)}), schema.dict({"x": custom(1)}))
+schema.dict({"x": custom(1)}) % schema.dict({"x": custom(1)})
 # schema.dict({"x": custom(1)})
 
-refine(schema.dict({"x": custom(1)}), schema.dict({"x": custom(2)}))
+schema.dict({"x": custom(1)}) % schema.dict({"x": custom(2)})
 # RefinementError: $['x']: ...
 ```
 
@@ -149,8 +148,8 @@ refine(schema.dict({"x": custom(1)}), schema.dict({"x": custom(2)}))
 `schema.any` on either side accepts the custom schema:
 
 ```python
-refine(schema.any, custom(1))             # custom(1)
-refine(custom(1), schema.any(custom(1)))  # custom(1)
+schema.any % custom(1)             # custom(1)
+custom(1) % schema.any(custom(1))  # custom(1)
 ```
 
 ### Different props
@@ -158,7 +157,7 @@ refine(custom(1), schema.any(custom(1)))  # custom(1)
 `RefinementError`, even if the type overrides `__accept__`:
 
 ```python
-refine(custom(1), custom(2))  # RefinementError: $: ...
+custom(1) % custom(2)  # RefinementError: $: ...
 ```
 
 ### Raw data
@@ -166,7 +165,7 @@ refine(custom(1), custom(2))  # RefinementError: $: ...
 Data is handled by ordinary d42 substitution, not by refinement:
 
 ```python
-refine(custom(1), 5)  # same as substitute(custom(1), 5)
+custom(1) % 5  # same as substitute(custom(1), 5)
 ```
 
 So the result depends on the type's d42 support:
@@ -192,7 +191,7 @@ So an existing custom type keeps its behavior even if the narrow schema also
 defines a hook.
 
 ```python
-refine(BaseSchema(), NarrowSchema())
+BaseSchema() % NarrowSchema()
 # BaseSchema.__d42_refine__ runs
 # NarrowSchema.__d42_refine_base__ is skipped
 ```

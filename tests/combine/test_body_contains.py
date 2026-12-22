@@ -2,11 +2,11 @@ from d42 import schema, validate
 from district42_exp_types.unordered import unordered_schema  # noqa: F401
 from pytest import raises
 
-from d42_refine import CombineError, CombineSchema, refine
+from d42_refine import CombineSchema, EveryError, refine
 
 
 def test_list_body_contains_combine_requires_both_elements():
-    result = refine(schema.list, refine.combine(
+    result = refine(schema.list, refine.every(
         schema.list([..., schema.int, ...]),
         schema.list([..., schema.str, ...]),
     ))
@@ -23,7 +23,7 @@ def test_list_body_contains_combine_requires_both_elements():
 
 
 def test_list_body_contains_combine_with_len():
-    result = refine(schema.list, refine.combine(
+    result = refine(schema.list, refine.every(
         schema.list([..., schema.int, ...]),
         schema.list([..., schema.str, ...]),
         schema.list.len(2),
@@ -36,7 +36,7 @@ def test_list_body_contains_combine_with_len():
 
 
 def test_list_body_contains_combine_does_not_count_multiplicity():
-    result = refine(schema.list, refine.combine(
+    result = refine(schema.list, refine.every(
         schema.list([..., schema.int, ...]),
         schema.list([..., schema.int, ...]),
         schema.list.len(2),
@@ -48,7 +48,7 @@ def test_list_body_contains_combine_does_not_count_multiplicity():
 
 def test_list_body_contains_combine_ignores_order_between_conditions():
     sequential = schema.list([..., schema.int, schema.str, ...])
-    combined = refine(schema.list, refine.combine(
+    combined = refine(schema.list, refine.every(
         schema.list([..., schema.int, ...]),
         schema.list([..., schema.str, ...]),
     ))
@@ -61,7 +61,7 @@ def test_list_body_contains_combine_ignores_order_between_conditions():
 
 
 def test_list_body_contains_combine_with_three_conditions():
-    result = refine(schema.list, refine.combine(
+    result = refine(schema.list, refine.every(
         schema.list([..., schema.int, ...]),
         schema.list([..., schema.str, ...]),
         schema.list([..., schema.bool, ...]),
@@ -74,7 +74,7 @@ def test_list_body_contains_combine_with_three_conditions():
 
 
 def test_list_body_contains_combine_inside_dict():
-    result = refine(schema.dict, refine.combine(
+    result = refine(schema.dict, refine.every(
         schema.dict({"items": schema.list([..., schema.int, ...])}),
         schema.dict({"items": schema.list([..., schema.str, ...])}),
     ))
@@ -86,20 +86,20 @@ def test_list_body_contains_combine_inside_dict():
 
 
 def test_list_body_contains_combine_requires_permissive_base():
-    conditions = refine.combine(
+    conditions = refine.every(
         schema.list([..., schema.int, ...]),
         schema.list([..., schema.str, ...]),
     )
 
-    with raises(CombineError):
+    with raises(EveryError):
         refine(schema.list(schema.int), conditions)
 
-    with raises(CombineError):
+    with raises(EveryError):
         refine(schema.list([schema.int, schema.str]), conditions)
 
 
 def test_unordered_body_contains_combine_requires_both_elements():
-    result = refine(schema.unordered, refine.combine(
+    result = refine(schema.unordered, refine.every(
         schema.unordered([..., schema.int, ...]),
         schema.unordered([..., schema.str, ...]),
     ))

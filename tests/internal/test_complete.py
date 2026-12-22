@@ -70,24 +70,24 @@ def test_complete_pattern_conflicts_with_length():
 
 
 def test_complete_combine_with_patch():
-    current = refine.combine(schema.int.min(1), schema.int.max(10))
+    current = refine.every(schema.int.min(1), schema.int.max(10))
 
     res = complete(current, patch.int(5))
 
     assert isinstance(res, CombineSchema)
-    assert res == refine.combine(schema.int(5).min(1), schema.int(5).max(10))
+    assert res == refine.every(schema.int(5).min(1), schema.int(5).max(10))
 
 
 def test_complete_plain_base_with_combine_of_patches():
-    res = complete(schema.int, refine.combine(patch.int.min(1), patch.int.max(10)))
+    res = complete(schema.int, refine.every(patch.int.min(1), patch.int.max(10)))
 
     assert isinstance(res, CombineSchema)
-    assert res == refine.combine(schema.int.min(1), schema.int.max(10))
+    assert res == refine.every(schema.int.min(1), schema.int.max(10))
 
 
 def test_complete_combine_with_combine_flattens():
-    current = refine.combine(schema.str.len(3), schema.str.contains("a"))
-    patch_combine = refine.combine(schema.str.contains("b"), schema.str.contains("c"))
+    current = refine.every(schema.str.len(3), schema.str.contains("a"))
+    patch_combine = refine.every(schema.str.contains("b"), schema.str.contains("c"))
 
     res = complete(current, patch_combine)
 

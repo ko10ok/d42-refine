@@ -5,7 +5,7 @@ from d42_refine import patch, refine
 
 
 def test_fake_standalone_combine_with_schema_conditions_raises():
-    combination = refine.combine(
+    combination = refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     )
@@ -15,7 +15,7 @@ def test_fake_standalone_combine_with_schema_conditions_raises():
 
 
 def test_fake_unresolved_combine_raises_apply_error():
-    unresolved = refine.combine(
+    unresolved = refine.every(
         patch.str.len(3),
         patch.str.contains("a"),
     )
@@ -25,7 +25,7 @@ def test_fake_unresolved_combine_raises_apply_error():
 
 
 def test_fake_combine_raises():
-    combination = refine(schema.str, refine.combine(
+    combination = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
@@ -35,7 +35,7 @@ def test_fake_combine_raises():
 
 
 def test_invert_combine_raises():
-    combination = refine(schema.str, refine.combine(
+    combination = refine(schema.str, refine.every(
         schema.str.len(3),
         schema.str.contains("a"),
     ))
