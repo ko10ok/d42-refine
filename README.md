@@ -102,7 +102,7 @@ base = schema.int.min(1)
 base % schema.int  # raises RefinementError
 ```
 
-Datetime bounds are compared as values:
+Datetime bounds are compared as values. A later bound narrows the schema:
 
 ```python
 from datetime import datetime
@@ -110,7 +110,11 @@ from datetime import datetime
 base = schema.datetime.min(datetime(2024, 1, 1))
 base % schema.datetime.min(datetime(2024, 2, 1))
 # => schema.datetime.min(datetime(2024, 2, 1))
+```
 
+An earlier bound is rejected:
+
+```python
 base % schema.datetime.min(datetime(2023, 1, 1))
 # raises RefinementError
 ```
@@ -121,14 +125,18 @@ example `$['user']['id']`. Patch construction failures raise
 
 ### Data means substitution
 
-Passing data as the second argument substitutes it into the base schema. Schema
-leaves inside nested data are still refined rather than converted to data.
+Passing data as the second argument substitutes it into the base schema:
 
 ```python
 base = schema.dict({"id": schema.int.min(1)})
 base % {"id": 1}
 # => schema.dict({"id": schema.int(1).min(1)})
+```
 
+Schema leaves inside nested data are still refined rather than converted to
+data:
+
+```python
 base % {"id": schema.int.min(1).max(10)}
 # => schema.dict({"id": schema.int.min(1).max(10)})
 ```
@@ -142,15 +150,25 @@ then the completed result is checked for widening. The same rule applies
 recursively: a plain schema nested inside a patch is complete, while a nested
 `patch.*` stays partial.
 
+Scalar patches inherit omitted bounds:
+
 ```python
 base = schema.int.min(1).max(100)
 base % patch.int.max(10)
 # => schema.int.min(1).max(10)
+```
 
+Dict patches inherit omitted keys:
+
+```python
 base = schema.dict({"id": schema.int.min(1), "name": schema.str})
 base % patch.dict({"id": patch.int.max(10)})
 # => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
+```
 
+The patch is completed with the base before narrowing:
+
+```python
 base = schema.str.len(5, 10)
 base % patch.str.contains("a")
 # => schema.str.contains('a').len(5, 10)
@@ -164,11 +182,17 @@ existing optional key.
 Use it for list positions and length bounds. In `schema.dict`, expand it to
 keep every base key while replacing only some of them.
 
+Keep one length bound:
+
 ```python
 base = schema.str.len(1, 500)
 base % patch.str.len(4, patch.as_is)
 # => schema.str.len(4, 500)
+```
 
+Keep all base dict keys while replacing only one:
+
+```python
 base = schema.dict({"id": schema.int.min(1), "name": schema.str})
 base % schema.dict({
     **patch.as_is,
@@ -198,6 +222,8 @@ base % refine.every(
 # => refine.every(schema.str.len(10), schema.str.contains('a'), schema.str.contains('b'))
 ```
 
+The same with `&`:
+
 ```python
 base = schema.str
 base % (schema.str.contains("a") & schema.str.contains("b"))
@@ -213,10 +239,16 @@ base % (schema.str.len(7) & patch.str.contains("a"))
 Compatibility and overlap of conditions are your responsibility: `every` and
 `&` do not check whether the conditions can be satisfied together.
 
+No overlap is allowed at construction time:
+
 ```python
 schema.int.min(10) & schema.int.max(5)
 # => built successfully, but no value satisfies both conditions
+```
 
+Incompatible kinds are also allowed at construction time:
+
+```python
 schema.int & schema.str
 # => built successfully, but no value can be both an int and a str
 ```
