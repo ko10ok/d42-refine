@@ -2,14 +2,14 @@ from d42 import schema, validate
 from d42.validation import Formatter, ValidationResult
 from pytest import raises
 
-from d42_refine import CombineSchema, RefinementError, patch, refine
+from d42_refine import MultipleConditionsSchema, RefinementError, patch, refine
 
 
 def _error_text(result: ValidationResult) -> str:
     return "\n".join(error.format(Formatter()) for error in result.get_errors())
 
 
-def _str_combination() -> CombineSchema:
+def _str_combination() -> MultipleConditionsSchema:
     return refine(schema.str, refine.every(
         schema.str.len(10),
         schema.str.contains("a"),
@@ -27,7 +27,7 @@ def test_standalone_combine_with_schema_conditions_validates():
 
     text = _error_text(validate(combination, "xyz"))
 
-    assert "does not satisfy all combined schemas" in text
+    assert "does not satisfy all conditions" in text
 
 
 def test_validation_passes_when_all_conditions_hold():
@@ -51,7 +51,7 @@ def test_validation_reports_single_failing_condition():
 def test_validation_aggregates_all_failing_conditions():
     text = _error_text(validate(_str_combination(), "xyz"))
 
-    assert "does not satisfy all combined schemas" in text
+    assert "does not satisfy all conditions" in text
     assert "Schema 1:" in text
     assert "Schema 2:" in text
     assert "Schema 3:" in text
@@ -66,7 +66,7 @@ def test_validation_formats_nested_any_errors():
 
     text = _error_text(validate(combination, 1.5))
 
-    assert "does not satisfy all combined schemas" in text
+    assert "does not satisfy all conditions" in text
     assert "does not match any of the allowed schemas" in text
 
 
@@ -128,5 +128,5 @@ def test_unresolved_patch_validation_raises():
         patch.str.contains("a"),
     )
 
-    with raises(TypeError, match="apply"):
+    with raises(TypeError, match="base schema"):
         validate(combination, "abc")

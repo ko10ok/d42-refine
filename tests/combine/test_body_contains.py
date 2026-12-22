@@ -2,7 +2,7 @@ from d42 import schema, validate
 from district42_exp_types.unordered import unordered_schema  # noqa: F401
 from pytest import raises
 
-from d42_refine import CombineSchema, EveryError, refine
+from d42_refine import EveryError, MultipleConditionsSchema, refine
 
 
 def test_list_body_contains_combine_requires_both_elements():
@@ -11,7 +11,7 @@ def test_list_body_contains_combine_requires_both_elements():
         schema.list([..., schema.str, ...]),
     ))
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert not validate(result, [1, "a"]).has_errors()
     assert not validate(result, ["a", 1]).has_errors()
     assert not validate(result, [1, "a", "b"]).has_errors()

@@ -23,7 +23,7 @@ from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
 
-from ._combine import CombineSchema, _ensure_resolved, make_combine, resolve_combine
+from ._combine import MultipleConditionsSchema, _ensure_resolved, make_combine, resolve_combine
 from ._errors import RefinementError, make_refinement_error
 from ._exp_types import ensure_for
 from ._patch import Patch, is_absent_marker, is_all_keys, is_as_is, is_required_marker
@@ -131,10 +131,10 @@ class Patcher:
 
         current = _unwrap_alias(current)
 
-        if isinstance(current, CombineSchema):
+        if isinstance(current, MultipleConditionsSchema):
             return self._complete_combine(current, patch, path)
 
-        if isinstance(patch, CombineSchema):
+        if isinstance(patch, MultipleConditionsSchema):
             from ._refiner import _refiner
 
             return resolve_combine(_refiner, current, patch, path)
@@ -233,13 +233,13 @@ class Patcher:
                 f"value {value!r} can not be converted to a schema",
             )
 
-    def _complete_combine(self, current: CombineSchema, patch: Any,
+    def _complete_combine(self, current: MultipleConditionsSchema, patch: Any,
                           path: PathHolder) -> GenericSchema:
         from ._refiner import _refiner
 
         _ensure_resolved(current)
 
-        if isinstance(patch, CombineSchema):
+        if isinstance(patch, MultipleConditionsSchema):
             _ensure_resolved(patch)
             return cast(GenericSchema, make_combine(
                 tuple(current.props.types) + tuple(patch.props.types)

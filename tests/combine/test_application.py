@@ -5,7 +5,7 @@ from d42 import schema, substitute, validate
 from pytest import raises
 
 from d42_refine import (
-    CombineSchema,
+    MultipleConditionsSchema,
     RefinementError,
     disable_schema_substitution,
     enable_schema_substitution,
@@ -30,7 +30,7 @@ def test_operator_combine(schema_operator: Any):
         schema.str.contains("a"),
     )
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
 
 
 def test_operator_and_refine_combine_are_equivalent(schema_operator: Any):
@@ -46,7 +46,7 @@ def test_single_condition_collapses_on_application():
     result = refine(schema.str, refine.every(schema.str.len(3)))
 
     assert result == schema.str.len(3)
-    assert not isinstance(result, CombineSchema)
+    assert not isinstance(result, MultipleConditionsSchema)
 
 
 def test_combine_with_duplicate_conditions():
@@ -55,7 +55,7 @@ def test_combine_with_duplicate_conditions():
         schema.str.len(3),
     ))
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert not validate(result, "abc").has_errors()
 
 
@@ -78,7 +78,7 @@ def test_combine_accepts_mixed_schema_and_patch_conditions():
         patch.str.contains("a"),
     ))
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert not validate(result, "abc").has_errors()
     assert validate(result, "abcd").has_errors()
     assert validate(result, "bcd").has_errors()
@@ -93,7 +93,7 @@ def test_patch_conditions_do_not_cascade():
 
     result = refine(base, combination)
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert validate(result, "abcdefg").has_errors()
     assert validate(result, "abcdefgh").has_errors()
 
@@ -227,7 +227,7 @@ def test_combine_refine_does_not_mutate_inputs():
     assert base == schema.int
     assert narrow == refine.every(schema.int.min(1), schema.int.max(10))
 
-    assert isinstance(res, CombineSchema)
+    assert isinstance(res, MultipleConditionsSchema)
 
 
 def test_combine_patch_list_ellipsis_on_unconstrained_base():

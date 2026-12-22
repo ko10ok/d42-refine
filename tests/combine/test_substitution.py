@@ -68,7 +68,7 @@ def test_substitute_unresolved_combine_raises():
         patch.str.contains("a"),
     )
 
-    with raises(TypeError, match="apply"):
+    with raises(TypeError, match="base schema"):
         substitute(unresolved, "abc")
 
 

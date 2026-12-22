@@ -4,7 +4,7 @@ from d42.substitution.errors import SubstitutionError
 from th import PathHolder
 
 __all__ = (
-    "EveryApplicationError",
+    "PatchBaseSchemaRequiredError",
     "EveryConditionError",
     "EveryError",
     "PatchConstructionError",
@@ -27,15 +27,15 @@ class PatchConstructionError(ValueError):
 
 
 class EveryError(RefinementError):
-    """Raised when an ``every`` combination can not be built or applied."""
+    """Raised when an ``every`` condition set can not be built or applied."""
 
 
 class EveryConditionError(EveryError, ValueError, TypeError):
     """Raised when conditions passed to ``every`` or ``&`` are invalid."""
 
 
-class EveryApplicationError(EveryError, TypeError):
-    """Raised when an unresolved ``every`` condition is used outside refine."""
+class PatchBaseSchemaRequiredError(EveryError, TypeError):
+    """Raised when patch conditions are used without a base schema."""
 
 
 def format_path(path: PathHolder) -> str:

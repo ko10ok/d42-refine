@@ -3,9 +3,9 @@ from d42.substitution.errors import SubstitutionError
 from pytest import raises
 
 from d42_refine import (
-    EveryApplicationError,
     EveryConditionError,
     EveryError,
+    PatchBaseSchemaRequiredError,
     PatchConstructionError,
     RefinementError,
     every,
@@ -55,8 +55,12 @@ def test_combine_construction_errors_are_separate():
 def test_combine_application_error_for_unresolved_combination():
     unresolved = every(patch.str.len(3), patch.str.contains("a"))
 
-    with raises(EveryApplicationError):
+    with raises(PatchBaseSchemaRequiredError) as exception:
         validate(unresolved, "abc")
+
+    message = str(exception.value)
+    assert "patch conditions require a base schema" in message
+    assert "every" not in message.lower()
 
 
 def test_combine_resolution_error_is_combine_error():

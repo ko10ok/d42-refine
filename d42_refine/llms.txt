@@ -6,7 +6,7 @@ Schema refinement for d42.
 
 Narrow by choosing a fully described subschema, or refine checks in place.
 Complete schemas can be intersected with `%`, and independent checks can be
-combined with `refine.every(...)`.
+applied with `refine.every(...)`.
 
 `refine(base, narrow_schema)` treats the second argument as a complete schema.
 `refine(current, narrow_patch)` uses `current` as the base and inherits omitted
@@ -17,10 +17,10 @@ parts.
 ```python
 from d42 import schema
 from d42_refine import (
-    EveryApplicationError,
+    PatchBaseSchemaRequiredError,
     EveryConditionError,
     EveryError,
-    CombineSchema,
+    MultipleConditionsSchema,
     Patch,
     PatchConstructionError,
     RefinementError,
@@ -43,9 +43,10 @@ from d42_refine import (
   inherited.
 - `refine(schema, value) -> Schema` — data substitution, but schema leaves
   inside nested data are refined instead of being converted to data.
-- `refine.every(c1, c2, ...)` / `every(...)` / `left & right` — combine schemas or patches
-  into a `CombineSchema` whose value must satisfy every condition. One
-  condition collapses to itself; nested combinations are flattened. `&` works
+- `refine.every(c1, c2, ...)` / `every(...)` / `left & right` — apply schemas or patches
+  as independent conditions in a `MultipleConditionsSchema` whose value must
+  satisfy every condition. One condition collapses to itself; nested condition
+  sets are flattened. `&` works
   for schemas, patches, and mixed operands and is always enabled when
   `d42_refine` is imported.
 - `patch.int`, `patch.float`, `patch.str`, `patch.bytes`, `patch.bool`,
@@ -64,12 +65,14 @@ from d42_refine import (
   starts with a path such as `$['items'][0]: ...`.
 - `PatchConstructionError` — invalid patch construction (for example
   `patch.as_is` inside `patch.dict`). Subclass of `ValueError`.
-- `EveryError` — a resolved combination can not be narrowed. Subclass of
+- `EveryError` — a resolved condition set can not be narrowed. Subclass of
   `RefinementError`.
 - `EveryConditionError` — invalid conditions passed to `every`.
   Subclass of `EveryError`, `ValueError`, and `TypeError`.
-- `EveryApplicationError` — an unresolved combination is validated,
-  substituted, or faked. Subclass of `EveryError` and `TypeError`.
+- `PatchBaseSchemaRequiredError` — patch conditions are validated, substituted,
+  or faked without a base schema. Apply them first with
+  `refine(base, conditions)` or `base % conditions`. Subclass of `EveryError`
+  and `TypeError`.
 - `enable_schema_substitution()` — enables `schema % schema` and
   `schema % patch`. Off by default; stays enabled globally until
   `disable_schema_substitution()`.
@@ -122,7 +125,7 @@ schema.int % 5  # schema.int(5)
   completed first and then strictly refined. Validation checks all conditions and
   aggregates errors with `Schema N:` numbering; `$[i]` marks the failing
   condition during resolution. Substitution and patches apply to every
-  member. Refining a resolved combination with a same-kind schema adds a
+  member. Refining a resolved condition set with a same-kind schema adds a
   condition (a wider one is a no-op); an incompatible kind raises
   `EveryError`. `fake` is not supported.
 - Aliases are preserved.

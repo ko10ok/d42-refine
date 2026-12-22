@@ -1,4 +1,4 @@
-# Combining conditions
+# Multiple conditions
 
 `refine.every(...)` applies several narrowing conditions to the same base
 without collapsing them into one schema. A value must satisfy every condition.
@@ -50,7 +50,7 @@ Passing one condition to `every(...)` returns it unchanged:
 
 ```python
 schema.str.len(3) & schema.str.contains("a") & schema.str.contains("b")
-# one combined condition with three members
+# one schema with three conditions
 ```
 
 ### Schemas are complete, patches are partial
@@ -79,7 +79,7 @@ result = schema.str % (
 )
 
 validate(result, "xy")
-# => Value at _ does not satisfy all combined schemas:
+# => Value at _ does not satisfy all conditions:
 #      Schema 1: ...
 #      Schema 2: ...
 #      Schema 3: ...
@@ -98,42 +98,43 @@ schema.str("abc") % (patch.str.len(3) & patch.str.contains("d"))
 ### Patches apply to every member
 
 ```python
-combination = schema.int % (schema.int.min(1) & schema.int.max(10))
+conditions = schema.int % (schema.int.min(1) & schema.int.max(10))
 
-combination % patch.int(5)
+conditions % patch.int(5)
 # => the pinned value 5 must satisfy both members
 ```
 
 Substitution works the same way: the value is substituted into every member.
 
-### Refining a combination with another schema
+### Refining a condition set with another schema
 
-A resolved combination can itself be narrowed. A schema of the same kind adds
-a condition; a wider schema of the same kind leaves the combination unchanged;
-an incompatible kind raises `EveryError` instead of building an empty
+A resolved condition set can itself be narrowed. A schema of the same kind
+adds a condition; a wider schema of the same kind leaves the condition set
+unchanged; an incompatible kind raises `EveryError` instead of building an empty
 intersection.
 
 ```python
-combination = schema.int % (schema.int.min(1) & schema.int.max(10))
+conditions = schema.int % (schema.int.min(1) & schema.int.max(10))
 
-combination % schema.int.min(5).max(8)
+conditions % schema.int.min(5).max(8)
 # => accepted range 5..8
 
-combination % schema.int
+conditions % schema.int
 # => unchanged: 1..10
 
-combination % schema.str
+conditions % schema.str
 # raises EveryError: incompatible schema kind
 ```
 
 ## Things to know
 
-- Conditions must be applied to a base first. An unresolved combination that
-  still contains patches raises `EveryApplicationError` (a `TypeError`) when
-  validated, substituted, or faked.
+- Patch conditions require a base schema for refinement: apply them first with
+  `refine(base, conditions)` or `base % conditions`. Using a condition set that
+  still contains patches for validation, substitution, or `fake` before that
+  raises `PatchBaseSchemaRequiredError` (a `TypeError`).
 - `refine.every()` with no conditions or invalid conditions raises
   `EveryConditionError` (a `ValueError` and `TypeError`).
-- A resolved combination that can not be narrowed raises `EveryError` (a
+- A resolved condition set that can not be narrowed raises `EveryError` (a
   `RefinementError`).
 - `patch.as_is`, `patch.absent`, `patch.required`, and raw data are rejected as
   conditions.
@@ -148,6 +149,6 @@ combination % schema.str
   schema.int & schema.str
   # => built successfully, but no value can be both an int and a str
   ```
-- `fake` and `~CombineSchema` are not supported and raise `NotImplementedError`.
+- `fake` and `~MultipleConditionsSchema` are not supported and raise `NotImplementedError`.
 - Validation always checks every condition and reports all failures, regardless
   of order. Order is significant only for equality and representation.

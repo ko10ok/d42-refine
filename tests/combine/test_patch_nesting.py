@@ -1,7 +1,7 @@
 from d42 import schema, validate
 from pytest import raises
 
-from d42_refine import CombineSchema, RefinementError, patch, refine
+from d42_refine import MultipleConditionsSchema, RefinementError, patch, refine
 
 
 def test_refine_plain_base_with_combine():
@@ -10,7 +10,7 @@ def test_refine_plain_base_with_combine():
         patch.str.contains("a"),
     ))
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert not validate(result, "abc").has_errors()
     assert validate(result, "abcd").has_errors()
 
@@ -23,7 +23,7 @@ def test_refine_combine_with_patch():
 
     result = refine(combination, patch.int(5))
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert not validate(result, 5).has_errors()
     assert validate(result, 6).has_errors()
 
@@ -36,7 +36,7 @@ def test_refine_combine_with_plain_schema():
 
     result = refine(combination, schema.str.len(3))
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert not validate(result, "abc").has_errors()
     assert validate(result, "abcd").has_errors()
 
@@ -49,7 +49,7 @@ def test_patch_on_combine_is_applied_to_each_member():
 
     result = refine(combination, patch.str.len(2))
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert not validate(result, "ab").has_errors()
     assert validate(result, "abc").has_errors()
     assert validate(result, "a").has_errors()
@@ -96,7 +96,7 @@ def test_repeated_combining_does_not_create_nested_combine_schemas():
     second = refine(first, refine.every(schema.str.contains("b")))
 
     assert len(second.props.types) == 3
-    assert all(not isinstance(item, CombineSchema) for item in second.props.types)
+    assert all(not isinstance(item, MultipleConditionsSchema) for item in second.props.types)
 
 
 def test_combine_as_base_with_plain_schema_adds_condition():
@@ -133,7 +133,7 @@ def test_combine_as_base_with_wider_schema_does_not_expand():
 
     second = refine(first, schema.str)
 
-    assert isinstance(second, CombineSchema)
+    assert isinstance(second, MultipleConditionsSchema)
     assert len(second.props.types) == 3
     assert not validate(second, "abc").has_errors()
     assert validate(second, "abcd").has_errors()
@@ -186,7 +186,7 @@ def test_patch_unresolved_combine_raises():
         patch.str.contains("a"),
     )
 
-    with raises(TypeError, match="apply"):
+    with raises(TypeError, match="base schema"):
         refine(unresolved, patch.str.len(2))
 
 
@@ -196,7 +196,7 @@ def test_refine_unresolved_combine_raises():
         patch.str.contains("a"),
     )
 
-    with raises(TypeError, match="apply"):
+    with raises(TypeError, match="base schema"):
         refine(unresolved, patch.str.len(2))
 
 
@@ -210,7 +210,7 @@ def test_refine_combine_with_unresolved_patch_combine_raises():
         patch.str.contains("c"),
     )
 
-    with raises(TypeError, match="apply"):
+    with raises(TypeError, match="base schema"):
         refine(current, patch_combine)
 
 
@@ -226,7 +226,7 @@ def test_refine_combine_with_combine_of_schemas_flattens():
 
     result = refine(current, patch_combine)
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert len(result.props.types) == 4
     assert not validate(result, "abc").has_errors()
     assert validate(result, "ab").has_errors()

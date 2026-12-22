@@ -51,7 +51,8 @@ pip install d42-refine
 
 - Enable once in your test setup with `enable_schema_substitution()`; call
   `disable_schema_substitution()` to restore the default.
-- `schema % value` always remains ordinary d42 substitution.
+- After that, `schema % schema` and `schema % patch` refine;
+  `schema % value` always remains ordinary d42 substitution.
 
 ```python
 # vedro.config.py
@@ -233,7 +234,7 @@ base = schema.str
 base % (schema.str.contains("a") & schema.str.contains("b"))
 ```
 
-Schemas in a combination are complete, patches remain partial:
+In a condition set, schemas are complete and patches remain partial:
 
 ```python
 base = schema.str.len(5, 10)
@@ -263,9 +264,57 @@ schema.int & schema.str
   aliases, errors, data and the `%` operator.
 - [Partial patches](docs/patches.md) — inheritance, `patch.as_is`, and nested
   patches.
-- [Combining conditions](docs/combine.md) — independent conditions, validation
-  output, and patches inside combinations.
+- [Multiple conditions](docs/multiple-conditions.md) — independent conditions,
+  validation output, and patches inside condition sets.
 - [Custom types](docs/custom-types.md) — hooks, hook precedence, and behavior
   without hooks.
 - [Exp types](docs/exp-types.md) — `numeric`, `sdict`, and `unordered`.
 - [Advanced usage](docs/advanced.md) — boolean checks with `is_refinement`.
+
+## FAQ
+
+### Why does `base % schema` not refine?
+
+Refinement through `%` is disabled by default, so `%` remains ordinary d42
+substitution. Call `enable_schema_substitution()` once in your Vedro config or
+another file loaded before tests use `%` (see Quick start):
+
+```python
+# vedro.config.py
+from d42_refine import enable_schema_substitution
+
+enable_schema_substitution()
+```
+
+After that, `schema % schema` and `schema % patch` refine, while
+`schema % value` still performs ordinary d42 substitution. Call
+`disable_schema_substitution()` to restore the default.
+
+### In what order do `%` and `&` apply?
+
+`%` binds tighter than `&`, so parenthesize the condition set:
+
+```python
+base % a & b    # parsed as (base % a) & b
+base % (a & b)  # correct: apply `&` first, then refine base
+```
+
+Chained `&` needs no parentheses: `a & b & c`.
+
+### Can I use `fake` with `every` and `patch`?
+
+- `every` returns a `MultipleConditionsSchema` that supports validation, not value
+  generation. `fake(...)` raises `NotImplementedError`, even after applying the
+  condition set to a base. Use `validate` or substitution instead. A single
+  condition collapses to itself and keeps its normal behavior.
+- A standalone `Patch` is not a schema, so `fake(patch.int.min(1))` raises
+  `TypeError`. Apply it with `refine` first:
+
+  ```python
+  base = schema.int.min(1)
+  fake(refine(base, patch.int.max(10)))  # works
+  ```
+
+- Patch conditions require a base schema for refinement: apply them first with
+  `refine(base, conditions)` or `base % conditions`. Using them before that
+  raises `PatchBaseSchemaRequiredError`.

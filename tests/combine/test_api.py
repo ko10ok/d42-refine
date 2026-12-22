@@ -5,14 +5,14 @@ from d42 import schema
 from pytest import raises
 
 from d42_refine import (
-    CombineSchema,
-    EveryApplicationError,
     EveryConditionError,
     EveryError,
+    MultipleConditionsSchema,
+    PatchBaseSchemaRequiredError,
     patch,
     refine,
 )
-from d42_refine._combine import CombineProps
+from d42_refine._combine import MultipleConditionsProps
 
 
 def test_combine_requires_at_least_one_condition():
@@ -31,7 +31,7 @@ def test_combine_single_condition_returns_it_unchanged():
 def test_combine_multiple_conditions_returns_combine_schema():
     result = refine.every(schema.str.len(10), schema.str.contains("a"))
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
 
 
 def test_combine_flattens_nested_combine_on_the_right():
@@ -76,9 +76,9 @@ def test_combine_rejects_plain_data(condition: Any):
 
 
 def test_combine_schema_is_exported():
-    from d42_refine import CombineSchema as exported
+    from d42_refine import MultipleConditionsSchema as exported
 
-    assert exported is CombineSchema
+    assert exported is MultipleConditionsSchema
 
 
 def test_every_is_exported():
@@ -101,7 +101,7 @@ def test_combine_flattens_single_condition_combine():
         refine.every(schema.str.contains("a")),
     )
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert len(result.props.types) == 2
 
 
@@ -115,21 +115,28 @@ def test_make_combine_requires_at_least_one_condition():
 def test_resolve_nested_combine_condition():
     nested = refine.every(schema.int.min(1), schema.int.max(5))
 
-    result = refine(schema.int, CombineSchema(CombineProps().update(types=(nested,))))
+    result = refine(
+        schema.int,
+        MultipleConditionsSchema(MultipleConditionsProps().update(types=(nested,))),
+    )
 
     assert result == refine.every(schema.int.min(1), schema.int.max(5))
 
 
 def test_resolve_combine_with_plain_data_condition_error():
-    combination = CombineSchema(CombineProps().update(types=(5,)))
+    combination = MultipleConditionsSchema(MultipleConditionsProps().update(types=(5,)))
 
     with raises(EveryConditionError, match="schema or patch"):
         refine(schema.int, combination)
 
 
 def test_resolve_nested_failing_combine_propagates_combine_error():
-    nested = CombineSchema(CombineProps().update(types=(schema.int.min(1), schema.str)))
-    combination = CombineSchema(CombineProps().update(types=(nested,)))
+    nested = MultipleConditionsSchema(
+        MultipleConditionsProps().update(types=(schema.int.min(1), schema.str)),
+    )
+    combination = MultipleConditionsSchema(
+        MultipleConditionsProps().update(types=(nested,)),
+    )
 
     with raises(EveryError):
         refine(schema.int, combination)
@@ -137,7 +144,7 @@ def test_resolve_nested_failing_combine_propagates_combine_error():
 
 def test_combine_base_rejects_unsupported_narrow_condition():
     base = refine.every(schema.int.min(1), schema.int.max(10))
-    narrow = CombineSchema(CombineProps().update(types=(5,)))
+    narrow = MultipleConditionsSchema(MultipleConditionsProps().update(types=(5,)))
 
     with raises(EveryError, match="unsupported combine condition"):
         refine(base, narrow)
@@ -148,12 +155,12 @@ def test_combine_base_accepts_any_member_when_adding_condition():
 
     result = refine(base, schema.str)
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
 
 
 def test_combine_base_requires_resolution_for_patch_narrow():
     base = refine.every(schema.int.min(1), schema.int.max(10))
     narrow = refine.every(patch.int.min(2), schema.int.max(8))
 
-    with raises(EveryApplicationError):
+    with raises(PatchBaseSchemaRequiredError):
         refine(base, narrow)

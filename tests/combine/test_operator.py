@@ -4,7 +4,7 @@ import pytest
 from d42 import schema, validate
 from pytest import raises
 
-from d42_refine import CombineSchema, EveryConditionError, every, patch, refine
+from d42_refine import EveryConditionError, MultipleConditionsSchema, every, patch, refine
 
 
 def test_and_operator_combines_schemas():
@@ -13,7 +13,7 @@ def test_and_operator_combines_schemas():
 
     result = left & right
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert result == every(left, right)
     assert result.props.types == (left, right)
 
@@ -33,7 +33,7 @@ def test_and_operator_combines_patches():
 
     result = left & right
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert result == every(left, right)
 
 
@@ -53,7 +53,7 @@ def test_and_operator_combines_schema_and_patch():
 
     result = left & right
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert result == every(left, right)
 
 
@@ -63,7 +63,7 @@ def test_and_operator_combines_patch_and_schema():
 
     result = left & right
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert result == every(left, right)
 
 
@@ -103,7 +103,7 @@ def test_and_operator_chains_three_conditions_without_parens(
         first: Any, second: Any, third: Any):
     result = first & second & third
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert result == every(first, second, third)
     assert result.props.types == (first, second, third)
 

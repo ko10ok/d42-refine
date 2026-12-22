@@ -20,7 +20,7 @@ def test_fake_unresolved_combine_raises_apply_error():
         patch.str.contains("a"),
     )
 
-    with raises(TypeError, match="apply"):
+    with raises(TypeError, match="base schema"):
         fake(unresolved)
 
 

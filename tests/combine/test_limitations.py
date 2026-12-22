@@ -1,6 +1,6 @@
 from d42 import schema, validate
 
-from d42_refine import CombineSchema, patch, refine
+from d42_refine import MultipleConditionsSchema, patch, refine
 
 
 def test_empty_intersection_is_not_detected_at_construction():
@@ -9,7 +9,7 @@ def test_empty_intersection_is_not_detected_at_construction():
         schema.str.len(7),
     ))
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert validate(result, "abcde").has_errors()
     assert validate(result, "abcdefg").has_errors()
 
@@ -20,7 +20,7 @@ def test_empty_intersection_with_patch_conditions_is_not_detected():
         patch.str.len(7),
     ))
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert validate(result, "abcde").has_errors()
     assert validate(result, "abcdefg").has_errors()
 

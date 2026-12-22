@@ -29,7 +29,7 @@ from d42.validation import Formatter, validate
 from niltype import Nil, Nilable
 from th import PathHolder
 
-from ._combine import CombineSchema, refine_combine_base, resolve_combine
+from ._combine import MultipleConditionsSchema, refine_combine_base, resolve_combine
 from ._errors import RefinementError, make_refinement_error
 from ._exp_types import ensure_for
 from ._patch import Patch, is_all_keys, is_as_is
@@ -205,10 +205,10 @@ class Refiner:
         if isinstance(narrow, Schema):
             ensure_for(narrow)
 
-        if isinstance(base, CombineSchema):
+        if isinstance(base, MultipleConditionsSchema):
             return refine_combine_base(self, base, narrow, path)
 
-        if isinstance(narrow, CombineSchema):
+        if isinstance(narrow, MultipleConditionsSchema):
             return resolve_combine(self, base, narrow, path)
 
         if isinstance(narrow, Patch):
@@ -252,7 +252,7 @@ class Refiner:
             completed = _patcher._complete(base, narrow, path)
             return self._refine(base, completed, path)
 
-        if isinstance(narrow, CombineSchema):
+        if isinstance(narrow, MultipleConditionsSchema):
             return resolve_combine(self, base, narrow, path)
 
         if isinstance(narrow, Schema):
@@ -264,7 +264,7 @@ class Refiner:
                     path: PathHolder) -> GenericSchema:
         """Apply raw data, refining schema leaves at every nesting level."""
         ensure_for(base)
-        if not isinstance(narrow, (Schema, Patch, CombineSchema)):
+        if not isinstance(narrow, (Schema, Patch, MultipleConditionsSchema)):
             prepare_data = getattr(base, "__d42_prepare_data__", None)
             if prepare_data is not None:
                 narrow = prepare_data(narrow)
@@ -1190,7 +1190,7 @@ def refine(schema: GenericSchema, narrow: Any) -> GenericSchema:
     if not isinstance(schema, Schema):
         raise TypeError(f"{schema!r} is not a schema")
 
-    if isinstance(narrow, Patch) and not isinstance(schema, CombineSchema):
+    if isinstance(narrow, Patch) and not isinstance(schema, MultipleConditionsSchema):
         from ._patcher import complete
 
         narrow = complete(schema, narrow)

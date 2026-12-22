@@ -6,7 +6,7 @@ from d42.declaration import Props, Schema
 from d42.declaration.types import StrProps, StrSchema
 from pytest import raises
 
-from d42_refine import CombineSchema, RefinementError, patch, refine
+from d42_refine import MultipleConditionsSchema, RefinementError, patch, refine
 from d42_refine._patcher import complete
 
 
@@ -74,14 +74,14 @@ def test_complete_combine_with_patch():
 
     res = complete(current, patch.int(5))
 
-    assert isinstance(res, CombineSchema)
+    assert isinstance(res, MultipleConditionsSchema)
     assert res == refine.every(schema.int(5).min(1), schema.int(5).max(10))
 
 
 def test_complete_plain_base_with_combine_of_patches():
     res = complete(schema.int, refine.every(patch.int.min(1), patch.int.max(10)))
 
-    assert isinstance(res, CombineSchema)
+    assert isinstance(res, MultipleConditionsSchema)
     assert res == refine.every(schema.int.min(1), schema.int.max(10))
 
 

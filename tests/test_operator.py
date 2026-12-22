@@ -5,7 +5,7 @@ from d42.substitution.errors import SubstitutionError
 from pytest import raises
 
 from d42_refine import (
-    CombineSchema,
+    MultipleConditionsSchema,
     disable_schema_substitution,
     enable_schema_substitution,
     is_enabled,
@@ -139,7 +139,7 @@ def test_and_operator_is_enabled_without_schema_substitution():
 
     result = schema.int.min(1) & schema.int.max(10)
 
-    assert isinstance(result, CombineSchema)
+    assert isinstance(result, MultipleConditionsSchema)
     assert not is_enabled()
 
 
@@ -151,5 +151,5 @@ def test_and_operator_does_not_change_percent_operator():
     finally:
         disable_schema_substitution()
 
-    assert isinstance(combined, CombineSchema)
+    assert isinstance(combined, MultipleConditionsSchema)
     assert refined == schema.int.min(2).max(9)
