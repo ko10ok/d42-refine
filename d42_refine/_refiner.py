@@ -795,7 +795,7 @@ class Refiner:
             refined[:base_count] = self._refine_pairwise(
                 base_elements, narrow_elements[:base_count], path)
             return narrow.__class__(
-                narrow.props.update(elements=refined + [...], type=Nil))
+                narrow.props.update(elements=cast(Any, refined) + cast(Any, [...]), type=Nil))
 
         if base_shape.kind == "body":
             alignment = self._find_alignment(base_elements, narrow_elements, path)
@@ -806,7 +806,7 @@ class Refiner:
                 )
             _, refined = alignment
             return narrow.__class__(
-                narrow.props.update(elements=refined + [...], type=Nil))
+                narrow.props.update(elements=cast(Any, refined) + cast(Any, [...]), type=Nil))
 
         if base_shape.kind == "fixed":
             if narrow_count != len(base_elements):
@@ -843,7 +843,7 @@ class Refiner:
             refined[offset:] = self._refine_pairwise(
                 base_elements, narrow_elements[offset:], path)
             return narrow.__class__(
-                narrow.props.update(elements=[...] + refined, type=Nil))
+                narrow.props.update(elements=cast(Any, [...]) + cast(Any, refined), type=Nil))
 
         if base_shape.kind == "body":
             alignment = self._find_alignment(base_elements, narrow_elements, path)
@@ -854,7 +854,7 @@ class Refiner:
                 )
             _, refined = alignment
             return narrow.__class__(
-                narrow.props.update(elements=[...] + refined, type=Nil))
+                narrow.props.update(elements=cast(Any, [...]) + cast(Any, refined), type=Nil))
 
         if base_shape.kind == "fixed":
             if narrow_count != len(base_elements):
@@ -893,8 +893,9 @@ class Refiner:
                     "ListSchema does not contain the base element sequence",
                 )
             _, refined = alignment
+            elements = cast(Any, [...]) + cast(Any, refined) + cast(Any, [...])
             return narrow.__class__(
-                narrow.props.update(elements=[...] + refined + [...], type=Nil))
+                narrow.props.update(elements=elements, type=Nil))
 
         if base_shape.kind == "fixed":
             if narrow_count != len(base_elements):

@@ -380,7 +380,7 @@ class _RefineNamespace:
         _disable()
 
     @staticmethod
-    def is_global_schema_substitution_enabled() -> bool:
+    def is_global_schema_substitution_enabled() -> builtins.bool:
         from ._operator import is_global_schema_substitution_enabled as _is_enabled
 
         return _is_enabled()
