@@ -462,3 +462,39 @@ def test_percent_operator_is_available_right_after_import():
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
 
     assert result.returncode == 0, result.stderr
+
+
+def test_percent_operator_schema_data_patch_sequence_without_global():
+    def operation():
+        base = schema.dict({
+            "id": schema.int.min(1).max(100),
+            "name": schema.str.len(1, 20),
+        })
+        return base % {"id": 5, "name": "bob"} % refine.dict({
+            "id": refine.int.max(10),
+        })
+
+    res = _assert_patch_operation_without_and_with_global(operation)
+
+    assert res == schema.dict({
+        "id": schema.int(5).min(1).max(10),
+        "name": schema.str("bob").len(1, 20),
+    })
+
+
+def test_percent_operator_schema_patch_data_sequence_without_global():
+    def operation():
+        base = schema.dict({
+            "id": schema.int.min(1).max(100),
+            "name": schema.str.len(1, 20),
+        })
+        return base % refine.dict({
+            "id": refine.int.max(10),
+        }) % {"id": 5, "name": "bob"}
+
+    res = _assert_patch_operation_without_and_with_global(operation)
+
+    assert res == schema.dict({
+        "id": schema.int(5).min(1).max(10),
+        "name": schema.str("bob").len(1, 20),
+    })
