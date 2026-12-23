@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from . import _representation  # noqa: F401
+from . import _operator, _representation  # noqa: F401
 from ._combine import MultipleConditionsSchema, every
 from ._errors import (
     EveryConditionError,

@@ -1,3 +1,5 @@
+import subprocess
+import sys
 from typing import Any, Callable
 
 from baby_steps import given, then, when
@@ -433,3 +435,30 @@ def test_percent_operator_schema_in_list_patch_without_global():
         "id": schema.int.min(1).max(10),
         "name": schema.str.len(1, 5),
     }), ...])
+
+
+def test_percent_operator_every_without_patch_without_global():
+    def operation():
+        return schema.int % refine.every(
+            schema.int.min(2),
+            schema.int.max(5),
+        )
+
+    res = _assert_patch_operation_without_and_with_global(operation)
+
+    assert isinstance(res, MultipleConditionsSchema)
+    assert not validate(res, 3).has_errors()
+    assert validate(res, 1).has_errors()
+    assert validate(res, 6).has_errors()
+
+
+def test_percent_operator_is_available_right_after_import():
+    code = (
+        "from d42 import schema\n"
+        "from d42_refine import refine\n"
+        "assert schema.int.min(1).max(10) % refine.int.max(5) == schema.int.min(1).max(5)\n"
+    )
+
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+
+    assert result.returncode == 0, result.stderr

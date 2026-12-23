@@ -28,20 +28,18 @@ def _schema_rand(self: Schema[Any], other: Any) -> Any:
     return every(other, self)
 
 
-def _contains_patch(value: Any) -> bool:
-    if isinstance(value, Patch):
+def _is_refine_construct(value: Any) -> bool:
+    if isinstance(value, (Patch, MultipleConditionsSchema)):
         return True
-    if isinstance(value, MultipleConditionsSchema):
-        return any(_contains_patch(condition) for condition in value.props.types)
     if isinstance(value, list):
-        return any(_contains_patch(item) for item in value)
+        return any(_is_refine_construct(item) for item in value)
     if isinstance(value, dict):
-        return any(_contains_patch(item) for item in value.values())
+        return any(_is_refine_construct(item) for item in value.values())
     return False
 
 
 def _schema_mod(self: Schema[Any], other: Any) -> Any:
-    if _contains_patch(other):
+    if _is_refine_construct(other):
         return refine(self, other)
     if _global_enabled and _contains_schema(other):
         return refine(self, other)
