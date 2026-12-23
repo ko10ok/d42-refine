@@ -5,7 +5,7 @@ from d42.declaration import Props, Schema
 from niltype import Nil, Nilable
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 
 
 class BoxProps(Props):
@@ -74,8 +74,8 @@ def test_custom_schema_nested_in_dict_uses_hooks():
         "box": box(min=1, max=10),
         "name": schema.str,
     })
-    patch_schema = patch.dict({
-        "box": patch.custom(box(min=5)),
+    patch_schema = refine.dict({
+        "box": refine.custom(box(min=5)),
     })
 
     assert refine(current, patch_schema) == schema.dict({
@@ -89,8 +89,8 @@ def test_custom_schema_nested_error_has_key_path():
         "box": box(min=1, max=10),
         "name": schema.str,
     })
-    patch_schema = patch.dict({
-        "box": patch.custom(box(min=0)),
+    patch_schema = refine.dict({
+        "box": refine.custom(box(min=0)),
     })
 
     with raises(RefinementError) as exception:
@@ -101,9 +101,9 @@ def test_custom_schema_nested_error_has_key_path():
 
 def test_custom_schema_nested_in_list_uses_hooks():
     current = schema.list([box(min=1, max=10), box(min=1, max=10)])
-    patch_schema = patch.list([
-        patch.custom(box(min=5)),
-        patch.as_is,
+    patch_schema = refine.list([
+        refine.custom(box(min=5)),
+        refine.as_is,
     ])
 
     assert refine(current, patch_schema) == schema.list([
@@ -114,7 +114,7 @@ def test_custom_schema_nested_in_list_uses_hooks():
 
 def test_custom_schema_nested_in_list_error_has_index_path():
     current = schema.list([box(min=1, max=10)])
-    patch_schema = patch.list([patch.custom(box(max=11))])
+    patch_schema = refine.list([refine.custom(box(max=11))])
 
     with raises(RefinementError) as exception:
         refine(current, patch_schema)

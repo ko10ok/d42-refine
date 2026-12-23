@@ -1,10 +1,11 @@
 from typing import Any
 
+from d42 import schema
 from d42.declaration import Props, Schema
 from niltype import Nil, Nilable
 from pytest import raises
 
-from d42_refine import PatchConstructionError, RefinementError, patch, refine
+from d42_refine import PatchConstructionError, RefinementError, refine
 
 
 class BoxProps(Props):
@@ -71,7 +72,7 @@ def box(*, min: Nilable[int] = Nil, max: Nilable[int] = Nil,
 def test_custom_schema_patch_hook_merges_props():
     current = box(min=1, max=10)
 
-    res = refine(current, patch.custom(box(min=5)))
+    res = refine(current, refine.custom(box(min=5)))
 
     assert res == box(min=5, max=10)
 
@@ -79,7 +80,7 @@ def test_custom_schema_patch_hook_merges_props():
 def test_custom_schema_patch_hook_keeps_unspecified_props():
     current = box(min=1, max=10)
 
-    res = refine(current, patch.custom(box(max=5)))
+    res = refine(current, refine.custom(box(max=5)))
 
     assert res == box(min=1, max=5)
 
@@ -88,30 +89,30 @@ def test_custom_schema_patch_hook_rejects_widening():
     current = box(min=1, max=10)
 
     with raises(RefinementError):
-        refine(current, patch.custom(box(min=0)))
+        refine(current, refine.custom(box(min=0)))
 
     with raises(RefinementError):
-        refine(current, patch.custom(box(max=11)))
+        refine(current, refine.custom(box(max=11)))
 
 
 def test_custom_schema_validate_hook_rejects_empty_range():
     current = box(min=1, max=10)
 
     with raises(RefinementError):
-        refine(current, patch.custom(box(min=6, max=5)))
+        refine(current, refine.custom(box(min=6, max=5)))
 
 
 def test_custom_schema_validate_hook_rejects_value_outside_range():
     current = box(min=1, max=10)
 
     with raises(RefinementError):
-        refine(current, patch.custom(box(value=11)))
+        refine(current, refine.custom(box(value=11)))
 
 
 def test_custom_schema_patch_keeps_fixed_value():
     current = box(min=1, max=10, value=5)
 
-    res = refine(current, patch.custom(box(min=2, max=8)))
+    res = refine(current, refine.custom(box(min=2, max=8)))
 
     assert res == box(min=2, max=8, value=5)
 
@@ -128,11 +129,29 @@ def test_custom_schema_refine_protocol_is_still_supported():
 
 def test_patch_custom_requires_schema_instance():
     with raises(PatchConstructionError):
-        patch.custom(object())
+        refine.custom(object())
 
 
 def test_patch_custom_supports_nested_custom_patch():
     current = box(min=1, max=10)
-    inner_patch = patch.custom(box(min=5))
+    inner_patch = refine.custom(box(min=5))
 
     assert refine(current, inner_patch) == box(min=5, max=10)
+
+
+def test_custom_patch_percent_works_without_global_substitution():
+    current = box(min=1, max=10)
+
+    assert not refine.is_global_schema_substitution_enabled()
+    res = current % refine.custom(box(min=5))
+    assert res == box(min=5, max=10)
+    assert not refine.is_global_schema_substitution_enabled()
+
+
+def test_custom_patch_nested_in_raw_data_percent_works_without_global():
+    current = schema.dict({"box": box(min=1, max=10)})
+
+    assert not refine.is_global_schema_substitution_enabled()
+    res = current % {"box": refine.custom(box(min=5))}
+    assert res == schema.dict({"box": box(min=5, max=10)})
+    assert not refine.is_global_schema_substitution_enabled()

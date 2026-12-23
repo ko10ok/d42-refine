@@ -5,7 +5,7 @@ an ordinary d42 schema: `validate`, `fake`, `represent`, and substitution work
 as usual.
 
 A schema is always complete. `refine` does not inherit omitted properties from
-`base`: `narrow` must already be a subset on its own. Use `patch.*` when you
+`base`: `narrow` must already be a subset on its own. Use `refine.*` when you
 want to change only part of the current schema; see
 [Partial patches](patches.md).
 
@@ -152,14 +152,17 @@ schema.dict({"user": schema.dict({"id": schema.int.min(1)})}) % schema.dict({"us
 
 ### `%` operator
 
-The examples assume schema substitution is already enabled globally. `schema %
-value` always uses d42 substitution, while `schema % schema` and `schema %
-patch` refine:
+Partial schemas such as `schema % refine.dict(...)` refine out of the box.
+`schema % value` always uses d42 substitution; for `schema % schema` enable
+global schema substitution first:
 
 ```python
 schema.int % 42  # schema.int(42) — ordinary d42 substitution
 
+# for schema % schema:
+refine.enable_global_schema_substitution()
 schema.int.min(1) % schema.int.min(10).max(20)  # schema.int.min(10).max(20)
+refine.disable_global_schema_substitution()
 ```
 
 ## Limitations

@@ -1,5 +1,5 @@
 import builtins
-from typing import Any, Dict, Tuple, cast
+from typing import Any, Callable, Dict, Tuple, cast
 
 from d42 import schema
 from d42.declaration import GenericSchema, Props, Schema
@@ -18,7 +18,6 @@ __all__ = (
     "is_all_keys",
     "is_as_is",
     "is_required_marker",
-    "patch",
 )
 
 
@@ -30,7 +29,7 @@ class AsIsSchema(Schema[Props]):
 
     def __call__(self, *keys: Any) -> Dict[Any, "AsIsSchema"]:
         if len(set(keys)) != len(keys):
-            raise PatchConstructionError("patch.as_is keys must be unique")
+            raise PatchConstructionError("refine.as_is keys must be unique")
         return {key: self for key in keys}
 
     def keys(self) -> Tuple[Any, ...]:
@@ -42,12 +41,12 @@ class AsIsSchema(Schema[Props]):
         raise KeyError(key)
 
     def __repr__(self) -> str:
-        return "patch.as_is"
+        return "refine.as_is"
 
 
 class _AllKeys:
     def __repr__(self) -> str:
-        return "patch.as_is"
+        return "refine.as_is"
 
 
 _ALL_KEYS = _AllKeys()
@@ -63,15 +62,15 @@ class _AbsentMarker:
         visit = getattr(visitor, "visit", None)
         if visit is None:
             raise PatchConstructionError(
-                "patch.absent is only valid inside a patch"
+                "refine.absent is only valid inside a patch"
             )
         return visit(self, **kwargs)
 
     def __d42_represent__(self, representor: Any, **kwargs: Any) -> str:
-        return "patch.absent"
+        return "refine.absent"
 
     def __repr__(self) -> str:
-        return "patch.absent"
+        return "refine.absent"
 
 
 class _RequiredMarker:
@@ -81,15 +80,15 @@ class _RequiredMarker:
         visit = getattr(visitor, "visit", None)
         if visit is None:
             raise PatchConstructionError(
-                "patch.required is only valid inside a patch"
+                "refine.required is only valid inside a patch"
             )
         return visit(self, **kwargs)
 
     def __d42_represent__(self, representor: Any, **kwargs: Any) -> str:
-        return "patch.required"
+        return "refine.required"
 
     def __repr__(self) -> str:
-        return "patch.required"
+        return "refine.required"
 
 
 _ABSENT = _AbsentMarker()
@@ -119,7 +118,7 @@ def _build_dict_patch(keys: Dict[Any, Any],
     for key, value in keys.items():
         if is_all_keys(key):
             raise PatchConstructionError(
-                "patch.as_is is not supported inside patch.dict; "
+                "refine.as_is is not supported inside refine.dict; "
                 "omit the key to keep it"
             )
 
@@ -129,12 +128,12 @@ def _build_dict_patch(keys: Dict[Any, Any],
                 continue
             if is_as_is(value):
                 raise PatchConstructionError(
-                    "patch.as_is does nothing inside patch.dict; "
+                    "refine.as_is does nothing inside refine.dict; "
                     "omit the key to keep it"
                 )
             if is_required_marker(value):
                 raise PatchConstructionError(
-                    "patch.required can not be used for the ... wildcard"
+                    "refine.required can not be used for the ... wildcard"
                 )
             raise PatchConstructionError(
                 f"Unsupported patch value for ...: {value!r}"
@@ -143,18 +142,18 @@ def _build_dict_patch(keys: Dict[Any, Any],
         real_key = key.key if isinstance(key, optional) else key
         if real_key in real_keys:
             raise PatchConstructionError(
-                f"duplicate key in patch.dict: {real_key!r}"
+                f"duplicate key in refine.dict: {real_key!r}"
             )
 
         if is_as_is(value):
             raise PatchConstructionError(
-                "patch.as_is does nothing inside patch.dict; "
+                "refine.as_is does nothing inside refine.dict; "
                 "omit the key to keep it"
             )
 
         if is_ellipsis(value):
             raise PatchConstructionError(
-                "`...` is only supported as a patch.dict key"
+                "`...` is only supported as a refine.dict key"
             )
 
         if isinstance(value, dict):
@@ -296,7 +295,7 @@ class Patch:
         return every(other, self)
 
     def __repr__(self) -> str:
-        return f"patch({self.schema!r})"
+        return f"refine.custom({self.schema!r})"
 
 
 _EXP_PATCH_MODULES = {
@@ -312,13 +311,13 @@ def _registered_patch(name: str) -> Patch:
     except AttributeError:
         module = _EXP_PATCH_MODULES[name]
         raise PatchConstructionError(
-            f"patch.{name} is unavailable: {module} is not imported/registered. "
-            f"Import {module} first, or use patch.custom(schema.{name})."
+            f"refine.{name} is unavailable: {module} is not imported/registered. "
+            f"Import {module} first, or use refine.custom(schema.{name})."
         ) from None
     return Patch(ext_schema)
 
 
-class _PatchNamespace:
+class _RefineNamespace:
     int = Patch(schema.int)
     float = Patch(schema.float)
     str = Patch(schema.str)
@@ -362,5 +361,31 @@ class _PatchNamespace:
             type_ = type_.schema
         return Patch(schema.alias(name, type_))
 
+    @property
+    def every(self) -> Callable[..., Any]:
+        from ._combine import every as _every
 
-patch = _PatchNamespace()
+        return _every
+
+    @staticmethod
+    def enable_global_schema_substitution() -> None:
+        from ._operator import enable_global_schema_substitution as _enable
+
+        _enable()
+
+    @staticmethod
+    def disable_global_schema_substitution() -> None:
+        from ._operator import disable_global_schema_substitution as _disable
+
+        _disable()
+
+    @staticmethod
+    def is_global_schema_substitution_enabled() -> builtins.bool:
+        from ._operator import is_global_schema_substitution_enabled as _is_enabled
+
+        return _is_enabled()
+
+    def __call__(self, schema_: GenericSchema, narrow: Any) -> GenericSchema:
+        from ._refiner import refine as _refine
+
+        return _refine(schema_, narrow)

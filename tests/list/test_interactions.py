@@ -1,7 +1,7 @@
 from d42 import schema
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 
 
 def test_list_refine_does_not_mix_with_dict():
@@ -11,7 +11,7 @@ def test_list_refine_does_not_mix_with_dict():
 
 def test_list_patch_does_not_mix_with_dict():
     with raises(RefinementError):
-        refine(schema.list(schema.int), patch.dict({"id": patch.int}))
+        refine(schema.list(schema.int), refine.dict({"id": refine.int}))
 
 
 def test_list_refines_with_any_branch():

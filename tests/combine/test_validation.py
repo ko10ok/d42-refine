@@ -2,7 +2,7 @@ from d42 import schema, validate
 from d42.validation import Formatter, ValidationResult
 from pytest import raises
 
-from d42_refine import MultipleConditionsSchema, RefinementError, patch, refine
+from d42_refine import MultipleConditionsSchema, RefinementError, refine
 
 
 def _error_text(result: ValidationResult) -> str:
@@ -99,7 +99,7 @@ def test_patch_condition_inherits_the_base():
 
     result = refine(base, refine.every(
         schema.str.len(6),
-        patch.str.contains("a"),
+        refine.str.contains("a"),
     ))
 
     assert not validate(result, "abcdef").has_errors()
@@ -109,8 +109,8 @@ def test_patch_condition_inherits_the_base():
 def test_condition_error_has_index_and_nested_path():
     base = schema.dict({"x": schema.int.min(1).max(10)})
     combination = refine.every(
-        patch.dict({"x": patch.int.min(0)}),
-        patch.dict({"x": patch.int.max(10)}),
+        refine.dict({"x": refine.int.min(0)}),
+        refine.dict({"x": refine.int.max(10)}),
     )
 
     with raises(RefinementError) as exception:
@@ -124,8 +124,8 @@ def test_condition_error_has_index_and_nested_path():
 
 def test_unresolved_patch_validation_raises():
     combination = refine.every(
-        patch.str.len(3),
-        patch.str.contains("a"),
+        refine.str.len(3),
+        refine.str.contains("a"),
     )
 
     with raises(TypeError, match="base schema"):

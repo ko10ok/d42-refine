@@ -4,7 +4,7 @@ import pytest
 from d42 import schema, validate
 from pytest import raises
 
-from d42_refine import EveryConditionError, MultipleConditionsSchema, every, patch, refine
+from d42_refine import EveryConditionError, MultipleConditionsSchema, every, refine
 
 
 def test_and_operator_combines_schemas():
@@ -28,8 +28,8 @@ def test_and_operator_combine_applies_to_base():
 
 
 def test_and_operator_combines_patches():
-    left = patch.int.min(1)
-    right = patch.int.max(10)
+    left = refine.int.min(1)
+    right = refine.int.max(10)
 
     result = left & right
 
@@ -38,7 +38,7 @@ def test_and_operator_combines_patches():
 
 
 def test_and_operator_patch_combine_applies_to_base():
-    narrow = patch.int.min(1) & patch.int.max(10)
+    narrow = refine.int.min(1) & refine.int.max(10)
 
     result = refine(schema.int, narrow)
 
@@ -49,7 +49,7 @@ def test_and_operator_patch_combine_applies_to_base():
 
 def test_and_operator_combines_schema_and_patch():
     left = schema.str.len(2)
-    right = patch.str.contains("a")
+    right = refine.str.contains("a")
 
     result = left & right
 
@@ -58,7 +58,7 @@ def test_and_operator_combines_schema_and_patch():
 
 
 def test_and_operator_combines_patch_and_schema():
-    left = patch.str.contains("a")
+    left = refine.str.contains("a")
     right = schema.str.len(2)
 
     result = left & right
@@ -68,7 +68,7 @@ def test_and_operator_combines_patch_and_schema():
 
 
 def test_and_operator_schema_patch_combine_applies_to_base():
-    narrow = schema.str.len(2) & patch.str.contains("a")
+    narrow = schema.str.len(2) & refine.str.contains("a")
 
     result = refine(schema.str, narrow)
 
@@ -91,13 +91,13 @@ def test_and_operator_flattens_chained_conditions():
 
 @pytest.mark.parametrize(("first", "second", "third"), [
     (schema.str.len(3), schema.str.contains("a"), schema.str.contains("b")),
-    (patch.str.len(3), patch.str.contains("a"), patch.str.contains("b")),
-    (schema.str.len(3), schema.str.contains("a"), patch.str.contains("b")),
-    (patch.str.len(3), patch.str.contains("a"), schema.str.contains("b")),
-    (schema.str.len(3), patch.str.contains("a"), schema.str.contains("b")),
-    (patch.str.len(3), schema.str.contains("a"), patch.str.contains("b")),
-    (schema.str.len(3), patch.str.contains("a"), patch.str.contains("b")),
-    (patch.str.len(3), schema.str.contains("a"), schema.str.contains("b")),
+    (refine.str.len(3), refine.str.contains("a"), refine.str.contains("b")),
+    (schema.str.len(3), schema.str.contains("a"), refine.str.contains("b")),
+    (refine.str.len(3), refine.str.contains("a"), schema.str.contains("b")),
+    (schema.str.len(3), refine.str.contains("a"), schema.str.contains("b")),
+    (refine.str.len(3), schema.str.contains("a"), refine.str.contains("b")),
+    (schema.str.len(3), refine.str.contains("a"), refine.str.contains("b")),
+    (refine.str.len(3), schema.str.contains("a"), schema.str.contains("b")),
 ])
 def test_and_operator_chains_three_conditions_without_parens(
         first: Any, second: Any, third: Any):
@@ -141,19 +141,19 @@ def test_and_operator_does_not_mutate_inputs():
 
 def test_and_operator_rejects_as_is():
     with raises(EveryConditionError, match="as_is"):
-        schema.int & patch.as_is
+        schema.int & refine.as_is
 
     with raises(EveryConditionError, match="as_is"):
-        patch.as_is & schema.int
+        refine.as_is & schema.int
 
 
 @pytest.mark.parametrize(("left", "right"), [
     (schema.int, 5),
     (5, schema.int),
-    (patch.int, 5),
-    (5, patch.int),
-    (schema.int, patch.absent),
-    (patch.absent, schema.int),
+    (refine.int, 5),
+    (5, refine.int),
+    (schema.int, refine.absent),
+    (refine.absent, schema.int),
 ])
 def test_and_operator_rejects_unsupported_operands(left: Any, right: Any):
     with raises(EveryConditionError, match="schema or patch"):

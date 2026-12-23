@@ -4,7 +4,7 @@ from d42.substitution import substitute
 from d42.substitution.errors import SubstitutionError
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 
 
 def test_dict_refinement():
@@ -230,7 +230,7 @@ def test_dict_absent_key_cannot_become_present():
     with given:
         base = refine(
             schema.dict({optional("a"): schema.int}),
-            patch.dict({"a": patch.absent}),
+            refine.dict({"a": refine.absent}),
         )
 
     with when, raises(RefinementError, match="forbidden"):
@@ -242,7 +242,7 @@ def test_dict_required_key_cannot_become_absent():
         base = schema.dict({"a": schema.int})
         narrow = refine(
             schema.dict({optional("a"): schema.int}),
-            patch.dict({"a": patch.absent}),
+            refine.dict({"a": refine.absent}),
         )
 
     with when, raises(RefinementError, match="required"):
@@ -274,7 +274,7 @@ def test_dict_any_base_refined_with_any_dict():
 def test_dict_any_base_keeps_concrete_narrow_keys():
     with given:
         base = schema.dict
-        narrow = schema.dict({**patch.as_is, "a": schema.int})
+        narrow = schema.dict({**refine.as_is, "a": schema.int})
 
     with when:
         res = refine(base, narrow)
@@ -286,7 +286,7 @@ def test_dict_any_base_keeps_concrete_narrow_keys():
 def test_dict_any_base_with_only_as_is_stays_any():
     with given:
         base = schema.dict
-        narrow = schema.dict({**patch.as_is})
+        narrow = schema.dict({**refine.as_is})
 
     with when:
         res = refine(base, narrow)
@@ -299,7 +299,7 @@ def test_dict_absent_key_with_wildcard_base_rejects_wildcard_narrow():
     with given:
         base = refine(
             schema.dict({...: ..., optional("a"): schema.int}),
-            patch.dict({"a": patch.absent}),
+            refine.dict({"a": refine.absent}),
         )
 
     with when, raises(RefinementError, match="forbidden"):
@@ -310,7 +310,7 @@ def test_dict_absent_key_is_kept_without_wildcard_narrow():
     with given:
         base = refine(
             schema.dict({...: ..., optional("a"): schema.int}),
-            patch.dict({"a": patch.absent}),
+            refine.dict({"a": refine.absent}),
         )
 
     with when:
@@ -323,7 +323,7 @@ def test_dict_absent_key_is_kept_without_wildcard_narrow():
 def test_dict_unknown_as_is_key_error():
     with given:
         base = schema.dict({"a": schema.int})
-        narrow = schema.dict({"a": schema.int, "b": patch.as_is})
+        narrow = schema.dict({"a": schema.int, "b": refine.as_is})
 
     with when, raises(RefinementError, match="unknown"):
         refine(base, narrow)
@@ -333,7 +333,7 @@ def test_dict_absent_key_refined_with_absent_key_stays_absent():
     with given:
         absent = refine(
             schema.dict({optional("a"): schema.int}),
-            patch.dict({"a": patch.absent}),
+            refine.dict({"a": refine.absent}),
         )
 
     with when:

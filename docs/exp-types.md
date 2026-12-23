@@ -63,21 +63,21 @@ schema.unordered([..., schema.int, ...]) % schema.unordered([schema.int.min(1), 
 
 ## Patches
 
-`patch.numeric`, `patch.sdict`, and `patch.unordered` are always visible, but
+`refine.numeric`, `refine.sdict`, and `refine.unordered` are always visible, but
 they raise `PatchConstructionError` until the matching type module is imported.
 
 ```python
 import district42_exp_types.sdict  # noqa: F401
-from d42_refine import patch
+from d42_refine import refine
 
-schema.sdict({"id": schema.int}) % patch.sdict({"id": patch.int.min(1)})
+schema.sdict({"id": schema.int}) % refine.sdict({"id": refine.int.min(1)})
 # => schema.sdict({"id": schema.int.min(1)})
 ```
 
 Without registration:
 
 ```python
-patch.numeric
-# raises PatchConstructionError: patch.numeric is unavailable:
+refine.numeric
+# raises PatchConstructionError: refine.numeric is unavailable:
 #      district42_exp_types.numeric is not imported/registered. ...
 ```

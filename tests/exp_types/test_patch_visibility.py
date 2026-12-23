@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from d42 import schema
 
-from d42_refine import Patch, patch
+from d42_refine import Patch, refine
 
 
 def _run(code: str) -> subprocess.CompletedProcess:
@@ -35,16 +35,16 @@ def test_import_does_not_load_exp_types():
 
 @pytest.mark.parametrize("name", ["numeric", "sdict", "unordered"])
 def test_patch_ext_attributes_are_statically_visible(name: str):
-    assert isinstance(inspect.getattr_static(patch, name), property)
-    assert name in dir(patch)
+    assert isinstance(inspect.getattr_static(refine, name), property)
+    assert name in dir(refine)
 
 
 @pytest.mark.parametrize("name", ["numeric", "sdict", "unordered"])
 def test_patch_ext_without_registration_raises_explicit_error(name: str):
     _run(
-        "from d42_refine import patch, PatchConstructionError\n"
+        "from d42_refine import refine, PatchConstructionError\n"
         f"try:\n"
-        f"    patch.{name}\n"
+        f"    refine.{name}\n"
         "except PatchConstructionError as exc:\n"
         f"    assert 'district42_exp_types.{name}' in str(exc), exc\n"
         "else:\n"
@@ -57,25 +57,25 @@ def test_patch_ext_without_registration_raises_explicit_error(name: str):
 def test_patch_numeric_after_registration_works():
     import district42_exp_types.numeric  # noqa: F401
 
-    assert isinstance(patch.numeric.min(1), Patch)
+    assert isinstance(refine.numeric.min(1), Patch)
 
 
 def test_patch_sdict_after_registration_works():
     import district42_exp_types.sdict  # noqa: F401
 
-    assert isinstance(patch.sdict({}), Patch)
+    assert isinstance(refine.sdict({}), Patch)
 
 
 def test_patch_unordered_after_registration_works():
     import district42_exp_types.unordered  # noqa: F401
 
-    assert isinstance(patch.unordered([schema.int]), Patch)
+    assert isinstance(refine.unordered([schema.int]), Patch)
 
 
 def test_patch_sdict_preserves_sdict_class():
     import district42_exp_types.sdict  # noqa: F401
     from district42_exp_types.sdict import SDictSchema
 
-    result: Any = patch.sdict({"a": patch.int.min(1)})
+    result: Any = refine.sdict({"a": refine.int.min(1)})
 
     assert isinstance(result.schema, SDictSchema)

@@ -61,7 +61,7 @@ class ListLikeSchema(Schema[Props]):
 
 ## Custom patches
 
-Custom schemas can support `patch.custom(...)` with two optional hooks:
+Custom schemas can support `refine.custom(...)` with two optional hooks:
 
 ```python
 class BoxSchema(Schema[BoxProps]):
@@ -81,10 +81,10 @@ class BoxSchema(Schema[BoxProps]):
 - Both hooks may raise `RefinementError`; its message is annotated with the
   schema path.
 - Without `__d42_patch_props__`, a custom schema accepts only an identical
-  patch.
+  refine.
 
 ```python
-current_box % patch.custom(BoxSchema(BoxProps({"min": 5})))
+current_box % refine.custom(BoxSchema(BoxProps({"min": 5})))
 ```
 
 ### Full patch hook
@@ -107,7 +107,7 @@ class BoxSchema(Schema[BoxProps]):
 ## Raw data hook
 
 `__d42_prepare_data__` transforms raw data before the usual dict/list/schema
-dispatch. It is useful for custom dict-like types with dotted keys:
+disrefine. It is useful for custom dict-like types with dotted keys:
 
 ```python
 class SDictSchema(DictSchema):

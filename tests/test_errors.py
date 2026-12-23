@@ -9,7 +9,6 @@ from d42_refine import (
     PatchConstructionError,
     RefinementError,
     every,
-    patch,
     refine,
 )
 
@@ -25,21 +24,21 @@ def test_refinement_error_is_substitution_error():
 
 def test_patch_construction_error_is_separate_from_refinement_error():
     with raises(PatchConstructionError) as exception:
-        patch.dict({"id": patch.as_is})
+        refine.dict({"id": refine.as_is})
 
     assert not isinstance(exception.value, RefinementError)
 
 
 def test_patch_construction_error_for_wildcard_required():
     with raises(PatchConstructionError):
-        patch.dict({...: patch.required})
+        refine.dict({...: refine.required})
 
 
 def test_patch_application_error_is_refinement_error():
     current = schema.dict({"id": schema.int})
 
     with raises(RefinementError) as exception:
-        refine(current, patch.dict({"unknown": patch.str}))
+        refine(current, refine.dict({"unknown": refine.str}))
 
     assert not isinstance(exception.value, PatchConstructionError)
 
@@ -53,7 +52,7 @@ def test_combine_construction_errors_are_separate():
 
 
 def test_combine_application_error_for_unresolved_combination():
-    unresolved = every(patch.str.len(3), patch.str.contains("a"))
+    unresolved = every(refine.str.len(3), refine.str.contains("a"))
 
     with raises(PatchBaseSchemaRequiredError) as exception:
         validate(unresolved, "abc")
@@ -82,7 +81,7 @@ def test_combine_base_patch_error_is_combine_error():
     )
 
     with raises(EveryError) as exception:
-        refine(base, patch.int(11))
+        refine(base, refine.int(11))
 
     assert "$[1]" in str(exception.value)
 

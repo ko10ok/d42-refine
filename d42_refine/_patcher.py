@@ -598,7 +598,7 @@ class Patcher:
                 if is_all_keys(key):
                     raise make_refinement_error(
                         path,
-                        "patch.as_is is not supported inside patch.dict",
+                        "refine.as_is is not supported inside refine.dict",
                     )
 
                 if is_ellipsis(key):
@@ -610,12 +610,12 @@ class Patcher:
                     if is_as_is(patch_value):
                         raise make_refinement_error(
                             path,
-                            "patch.as_is is not supported inside patch.dict",
+                            "refine.as_is is not supported inside refine.dict",
                         )
                     if is_required_marker(patch_value):
                         raise make_refinement_error(
                             path,
-                            "patch.required can not be used for the ... wildcard",
+                            "refine.required can not be used for the ... wildcard",
                         )
                     raise make_refinement_error(
                         path,
@@ -642,7 +642,7 @@ class Patcher:
             if is_all_keys(key):
                 raise make_refinement_error(
                     path,
-                    "patch.as_is is not supported inside patch.dict",
+                    "refine.as_is is not supported inside refine.dict",
                 )
 
             if is_ellipsis(key):
@@ -655,12 +655,12 @@ class Patcher:
                 if is_as_is(patch_value):
                     raise make_refinement_error(
                         path,
-                        "patch.as_is is not supported inside patch.dict",
+                        "refine.as_is is not supported inside refine.dict",
                     )
                 if is_required_marker(patch_value):
                     raise make_refinement_error(
                         path,
-                        "patch.required can not be used for the ... wildcard",
+                        "refine.required can not be used for the ... wildcard",
                     )
                 raise make_refinement_error(
                     path,
@@ -692,7 +692,7 @@ class Patcher:
                 if is_as_is(patch_value):
                     raise make_refinement_error(
                         _child(path, key),
-                        "patch.as_is is not supported inside patch.dict",
+                        "refine.as_is is not supported inside refine.dict",
                     )
 
                 if base_mode == "absent":

@@ -1,7 +1,7 @@
 from d42 import fake, schema
 from pytest import raises
 
-from d42_refine import patch, refine
+from d42_refine import refine
 
 
 def test_fake_standalone_combine_with_schema_conditions_raises():
@@ -16,8 +16,8 @@ def test_fake_standalone_combine_with_schema_conditions_raises():
 
 def test_fake_unresolved_combine_raises_apply_error():
     unresolved = refine.every(
-        patch.str.len(3),
-        patch.str.contains("a"),
+        refine.str.len(3),
+        refine.str.contains("a"),
     )
 
     with raises(TypeError, match="base schema"):

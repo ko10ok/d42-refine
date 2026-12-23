@@ -3,7 +3,7 @@ from datetime import datetime
 import pytest
 from d42 import schema, validate
 
-from d42_refine import is_refinement, patch, refine
+from d42_refine import is_refinement, refine
 
 SKIP_REASON = "datetime min/max support is disabled until d42 supports it"
 
@@ -92,8 +92,8 @@ def test_list_combine():
     base = schema.list(schema.int)
 
     result = refine(base, refine.every(
-        patch.list.len(2),
-        patch.list(patch.int.min(1)),
+        refine.list.len(2),
+        refine.list(refine.int.min(1)),
     ))
 
     assert not validate(result, [1, 2]).has_errors()
@@ -146,8 +146,8 @@ def test_alias_combine():
     base = schema.alias("UserId", schema.int.min(1))
 
     result = refine(base, refine.every(
-        patch.int.min(5),
-        patch.int.max(10),
+        refine.int.min(5),
+        refine.int.max(10),
     ))
 
     assert not validate(result, 7).has_errors()
@@ -159,8 +159,8 @@ def test_any_base_with_patch_conditions_combine():
     base = schema.any(schema.int, schema.str)
 
     result = refine(base, refine.every(
-        patch.int.min(1),
-        patch.int.max(10),
+        refine.int.min(1),
+        refine.int.max(10),
     ))
 
     assert not validate(result, 5).has_errors()
@@ -173,8 +173,8 @@ def test_alias_base_with_patch_conditions_combine():
     base = schema.alias("UserId", schema.int.min(1))
 
     result = refine(base, refine.every(
-        patch.int.min(5),
-        patch.int.max(10),
+        refine.int.min(5),
+        refine.int.max(10),
     ))
 
     assert not validate(result, 7).has_errors()
@@ -186,8 +186,8 @@ def test_dict_base_with_patch_conditions_combine():
     base = schema.dict({"x": schema.str})
 
     result = refine(base, refine.every(
-        patch.dict({"x": patch.str.len(3)}),
-        patch.dict({"x": patch.str.contains("a")}),
+        refine.dict({"x": refine.str.len(3)}),
+        refine.dict({"x": refine.str.contains("a")}),
     ))
 
     assert not validate(result, {"x": "abc"}).has_errors()
@@ -199,8 +199,8 @@ def test_list_base_with_patch_conditions_combine():
     base = schema.list(schema.int)
 
     result = refine(base, refine.every(
-        patch.list.len(2),
-        patch.list(patch.int.min(1)),
+        refine.list.len(2),
+        refine.list(refine.int.min(1)),
     ))
 
     assert not validate(result, [1, 2]).has_errors()
@@ -215,8 +215,8 @@ def test_combine_patch_conditions_support_as_is():
     })
 
     result = refine(base, refine.every(
-        patch.dict({"id": patch.int.max(5)}),
-        patch.dict({"name": patch.str.len(3)}),
+        refine.dict({"id": refine.int.max(5)}),
+        refine.dict({"name": refine.str.len(3)}),
     ))
 
     assert not validate(result, {"id": 5, "name": "abc"}).has_errors()
@@ -226,7 +226,7 @@ def test_combine_patch_conditions_support_as_is():
 
 def test_is_refinement_with_combine():
     base = schema.str.len(5, 10)
-    valid = refine.every(schema.str.len(7), patch.str.contains("a"))
+    valid = refine.every(schema.str.len(7), refine.str.contains("a"))
     invalid = refine.every(schema.str.len(7), schema.str.contains("a"))
 
     assert is_refinement(base, valid)

@@ -4,7 +4,7 @@ import pytest
 from d42 import schema, validate
 from pytest import raises
 
-from d42_refine import EveryError, every, patch, refine
+from d42_refine import EveryError, every, refine
 
 
 def _base() -> Any:
@@ -86,7 +86,7 @@ def test_combine_base_rejects_an_incompatible_combination():
 
 
 def test_combine_base_accepts_a_patch():
-    result = refine(_base(), patch.int.min(5))
+    result = refine(_base(), refine.int.min(5))
 
     assert not validate(result, 5).has_errors()
     assert validate(result, 4).has_errors()

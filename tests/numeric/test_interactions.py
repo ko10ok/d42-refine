@@ -5,14 +5,14 @@ from baby_steps import given, then, when
 from d42 import schema
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 
 
 @pytest.mark.parametrize("patch_schema", [
-    patch.int,
-    patch.float,
-    patch.bool,
-    patch.str,
+    refine.int,
+    refine.float,
+    refine.bool,
+    refine.str,
 ])
 def test_numeric_patch_does_not_mix_types(patch_schema: Any):
     with raises(RefinementError):
