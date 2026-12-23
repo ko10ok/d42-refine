@@ -3,14 +3,7 @@ from d42.declaration.types import DictSchema
 from district42_exp_types.sdict import SDictSchema
 from pytest import raises
 
-from d42_refine import (
-    RefinementError,
-    disable_schema_substitution,
-    enable_schema_substitution,
-    is_refinement,
-    patch,
-    refine,
-)
+from d42_refine import RefinementError, is_refinement, refine
 
 
 def test_dict_refine_does_not_mix_with_list():
@@ -20,7 +13,7 @@ def test_dict_refine_does_not_mix_with_list():
 
 def test_dict_patch_does_not_mix_with_list():
     with raises(RefinementError):
-        refine(schema.dict({"id": schema.int}), patch.list([patch.int]))
+        refine(schema.dict({"id": schema.int}), refine.list([refine.int]))
 
 
 def test_dict_refines_with_any_branch():
@@ -76,11 +69,11 @@ def test_dict_percent_sdict_schema():
     base = schema.dict({"id": schema.int})
     narrow = schema.sdict({"id": schema.int.min(1)})
 
-    enable_schema_substitution()
+    refine.enable_global_schema_substitution()
     try:
         res = base % narrow
     finally:
-        disable_schema_substitution()
+        refine.disable_global_schema_substitution()
 
     assert res == narrow
     assert type(res) is SDictSchema
@@ -89,11 +82,11 @@ def test_dict_percent_sdict_schema():
 def test_dict_percent_patch_sdict():
     base = schema.dict({"id": schema.int})
 
-    enable_schema_substitution()
+    refine.enable_global_schema_substitution()
     try:
-        res = base % patch.sdict({"id": patch.int.min(1)})
+        res = base % refine.sdict({"id": refine.int.min(1)})
     finally:
-        disable_schema_substitution()
+        refine.disable_global_schema_substitution()
 
     assert res == schema.dict({"id": schema.int.min(1)})
     assert type(res) is DictSchema

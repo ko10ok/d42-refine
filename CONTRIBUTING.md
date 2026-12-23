@@ -17,8 +17,8 @@ Base version lives in `d42_refine/version`. CI appends `EXT_VERSION` (`a1`,
 `b1`, `rc1`) to it.
 
 ```shell
-make tag          # v0.1.0
-make tag-alpha    # v0.1.0a1
+make tag          # v1.0.0
+make tag-alpha    # v1.0.0a1
 make tag-beta
 make tag-rc
 make push-tags

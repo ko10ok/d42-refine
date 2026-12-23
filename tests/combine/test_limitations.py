@@ -1,6 +1,6 @@
 from d42 import schema, validate
 
-from d42_refine import MultipleConditionsSchema, patch, refine
+from d42_refine import MultipleConditionsSchema, refine
 
 
 def test_empty_intersection_is_not_detected_at_construction():
@@ -16,8 +16,8 @@ def test_empty_intersection_is_not_detected_at_construction():
 
 def test_empty_intersection_with_patch_conditions_is_not_detected():
     result = refine(schema.str, refine.every(
-        patch.str.len(5),
-        patch.str.len(7),
+        refine.str.len(5),
+        refine.str.len(7),
     ))
 
     assert isinstance(result, MultipleConditionsSchema)

@@ -144,7 +144,7 @@ def every(*conditions: Any) -> Any:
     for condition in conditions:
         if is_as_is(condition):
             raise EveryConditionError(
-                "patch.as_is can not be used as an every condition"
+                "refine.as_is can not be used as an every condition"
             )
         if isinstance(condition, MultipleConditionsSchema):
             flattened.extend(condition.props.types)

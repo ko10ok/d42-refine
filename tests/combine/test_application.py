@@ -4,24 +4,16 @@ import pytest
 from d42 import schema, substitute, validate
 from pytest import raises
 
-from d42_refine import (
-    MultipleConditionsSchema,
-    RefinementError,
-    disable_schema_substitution,
-    enable_schema_substitution,
-    is_refinement,
-    patch,
-    refine,
-)
+from d42_refine import MultipleConditionsSchema, RefinementError, is_refinement, refine
 
 
 @pytest.fixture()
 def schema_operator() -> Iterator[None]:
-    enable_schema_substitution()
+    refine.enable_global_schema_substitution()
     try:
         yield
     finally:
-        disable_schema_substitution()
+        refine.disable_global_schema_substitution()
 
 
 def test_operator_combine(schema_operator: Any):
@@ -94,8 +86,8 @@ def test_conditions_are_resolved_independently_from_base():
     base = schema.str.len(5, 10)
 
     result = refine(base, refine.every(
-        patch.str.len(7),
-        patch.str.contains("a"),
+        refine.str.len(7),
+        refine.str.contains("a"),
     ))
 
     assert not validate(result, "abcdefg").has_errors()
@@ -106,7 +98,7 @@ def test_conditions_are_resolved_independently_from_base():
 def test_combine_accepts_mixed_schema_and_patch_conditions():
     result = refine(schema.str, refine.every(
         schema.str.len(3),
-        patch.str.contains("a"),
+        refine.str.contains("a"),
     ))
 
     assert isinstance(result, MultipleConditionsSchema)
@@ -118,8 +110,8 @@ def test_combine_accepts_mixed_schema_and_patch_conditions():
 def test_patch_conditions_do_not_cascade():
     base = schema.str.len(5, 10)
     combination = refine.every(
-        patch.str.len(7),
-        patch.str.len(8),
+        refine.str.len(7),
+        refine.str.len(8),
     )
 
     result = refine(base, combination)
@@ -133,8 +125,8 @@ def test_patch_conditions_resolve_against_fixed_value_base():
     base = schema.int(5)
 
     result = refine(base, refine.every(
-        patch.int.min(1),
-        patch.int.max(10),
+        refine.int.min(1),
+        refine.int.max(10),
     ))
 
     assert not validate(result, 5).has_errors()
@@ -145,8 +137,8 @@ def test_patch_conditions_resolve_against_fixed_value_base():
 def test_fixed_value_base_rejects_incompatible_patch_condition_with_index():
     base = schema.str("abc")
     combination = refine.every(
-        patch.str.len(3),
-        patch.str.contains("d"),
+        refine.str.len(3),
+        refine.str.contains("d"),
     )
 
     with raises(RefinementError) as exception:
@@ -158,8 +150,8 @@ def test_fixed_value_base_rejects_incompatible_patch_condition_with_index():
 def test_patch_value_condition_outside_base_raises_with_condition_index():
     base = schema.int.min(5)
     combination = refine.every(
-        patch.int.min(5),
-        patch.int(4),
+        refine.int.min(5),
+        refine.int(4),
     )
 
     with raises(RefinementError) as exception:
@@ -201,14 +193,14 @@ def test_is_refinement_with_combine_as_base_and_patch():
         schema.int.max(10),
     ))
 
-    assert is_refinement(base, patch.int(5))
-    assert not is_refinement(base, patch.int(11))
+    assert is_refinement(base, refine.int(5))
+    assert not is_refinement(base, refine.int(11))
 
 
 def test_is_refinement_with_unresolved_combine_as_base_is_false():
     unresolved = refine.every(
-        patch.str.len(3),
-        patch.str.contains("a"),
+        refine.str.len(3),
+        refine.str.contains("a"),
     )
 
     assert not is_refinement(unresolved, "abc")
@@ -227,7 +219,7 @@ def test_refine_schema_still_works():
 
 
 def test_refine_patch_still_works():
-    result = refine(schema.int, patch.int.min(1))
+    result = refine(schema.int, refine.int.min(1))
 
     assert result == schema.int.min(1)
 
@@ -243,7 +235,7 @@ def test_operator_patch_on_combine(schema_operator: Any):
         schema.int.max(10),
     ))
 
-    result = combination % patch.int(5)
+    result = combination % refine.int(5)
 
     assert not validate(result, 5).has_errors()
     assert validate(result, 6).has_errors()
@@ -263,7 +255,7 @@ def test_combine_refine_does_not_mutate_inputs():
 
 def test_combine_patch_list_ellipsis_on_unconstrained_base():
     result = refine(schema.list, refine.every(
-        patch.list([...]),
+        refine.list([...]),
         schema.list.len(2),
     ))
 
@@ -274,7 +266,7 @@ def test_combine_patch_list_ellipsis_on_unconstrained_base():
 
 def test_combine_patch_list_as_is_on_wildcard_base():
     result = refine(schema.list([...]), refine.every(
-        patch.list([patch.as_is]),
+        refine.list([refine.as_is]),
         schema.list.len(2),
     ))
 

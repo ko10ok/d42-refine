@@ -1,6 +1,6 @@
 from d42 import represent, schema
 
-from d42_refine import patch, refine
+from d42_refine import refine
 
 
 def test_combine_representation():
@@ -60,8 +60,8 @@ def test_combine_representation_with_dict_members():
 def test_combine_representation_with_list_members():
     base = schema.list(schema.int)
     combination = refine(base, refine.every(
-        patch.list.len(2),
-        patch.list(patch.int.min(1)),
+        refine.list.len(2),
+        refine.list(refine.int.min(1)),
     ))
 
     text = repr(combination)
@@ -73,12 +73,12 @@ def test_combine_representation_with_list_members():
 
 def test_combine_representation_with_unresolved_patches():
     combination = refine.every(
-        patch.str.len(3),
-        patch.str.contains("a"),
+        refine.str.len(3),
+        refine.str.contains("a"),
     )
 
     text = repr(combination)
 
     assert text.startswith("refine.every(")
-    assert "patch(schema.str.len(3))" in text
-    assert "patch(schema.str.contains('a'))" in text
+    assert "refine.custom(schema.str.len(3))" in text
+    assert "refine.custom(schema.str.contains('a'))" in text

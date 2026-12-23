@@ -9,13 +9,7 @@ from niltype import Nil, Nilable
 from pytest import raises
 from th import PathHolder
 
-from d42_refine import (
-    PatchConstructionError,
-    RefinementError,
-    make_refinement_error,
-    patch,
-    refine,
-)
+from d42_refine import PatchConstructionError, RefinementError, make_refinement_error, refine
 
 
 class ValueProps(Props):
@@ -282,7 +276,7 @@ def test_identical_custom_patch_is_noop():
         base = OpaqueSchema(value_props(1))
 
     with when:
-        res = refine(base, patch.custom(OpaqueSchema(value_props(1))))
+        res = refine(base, refine.custom(OpaqueSchema(value_props(1))))
 
     with then:
         assert res == base
@@ -293,7 +287,7 @@ def test_partial_custom_patch_without_hooks_raises():
         base = OpaqueSchema(value_props(1))
 
     with when, raises(RefinementError):
-        refine(base, patch.custom(OpaqueSchema(value_props(2))))
+        refine(base, refine.custom(OpaqueSchema(value_props(2))))
 
 
 def test_custom_patch_props_hook_works():
@@ -301,7 +295,7 @@ def test_custom_patch_props_hook_works():
         base = PropsHookSchema(value_props(1))
 
     with when:
-        res = refine(base, patch.custom(PropsHookSchema(value_props(5))))
+        res = refine(base, refine.custom(PropsHookSchema(value_props(5))))
 
     with then:
         assert res == PropsHookSchema(value_props(5))
@@ -312,7 +306,7 @@ def test_custom_patch_schema_hook_is_used():
         base = PatchHookSchema(value_props(1))
 
     with when:
-        res = refine(base, patch.custom(PatchHookSchema(value_props(2))))
+        res = refine(base, refine.custom(PatchHookSchema(value_props(2))))
 
     with then:
         assert res == PatchHookSchema(value_props(102))
@@ -323,7 +317,7 @@ def test_custom_patch_schema_hook_precedes_props_hook():
         base = BothHooksSchema(value_props(1))
 
     with when:
-        res = refine(base, patch.custom(BothHooksSchema(value_props(2))))
+        res = refine(base, refine.custom(BothHooksSchema(value_props(2))))
 
     with then:
         assert res == BothHooksSchema(value_props(7))
@@ -332,7 +326,7 @@ def test_custom_patch_schema_hook_precedes_props_hook():
 def test_custom_patch_schema_hook_error_is_propagated():
     with given:
         base = schema.dict({"x": FailingPatchHookSchema(value_props(1))})
-        narrow = patch.dict({"x": patch.custom(FailingPatchHookSchema(value_props(2)))})
+        narrow = refine.dict({"x": refine.custom(FailingPatchHookSchema(value_props(2)))})
 
     with when, raises(RefinementError) as exception:
         refine(base, narrow)
@@ -344,10 +338,10 @@ def test_custom_patch_schema_hook_error_is_propagated():
 def test_patch_custom_is_idempotent_for_patch():
     with given:
         base = OpaqueSchema(value_props(1))
-        custom_patch = patch.custom(base)
+        custom_patch = refine.custom(base)
 
     with when:
-        res = patch.custom(custom_patch)
+        res = refine.custom(custom_patch)
 
     with then:
         assert res is custom_patch
@@ -355,7 +349,7 @@ def test_patch_custom_is_idempotent_for_patch():
 
 def test_patch_custom_rejects_non_schema():
     with when, raises(PatchConstructionError):
-        patch.custom(object())
+        refine.custom(object())
 
 
 # Raw data preparation hook
@@ -574,3 +568,23 @@ def test_opaque_refine_does_not_mutate_inputs():
     assert base == OpaqueSchema(value_props(1))
     assert narrow == OpaqueSchema(value_props(1))
     assert res == OpaqueSchema(value_props(1))
+
+
+def test_refine_hook_inside_patch_percent_works_without_global():
+    base = schema.dict({"x": RefinableSchema(value_props(1))})
+    narrow = refine.dict({"x": RefinableSchema(value_props(2))})
+
+    assert not refine.is_global_schema_substitution_enabled()
+    res = base % narrow
+    assert res == schema.dict({"x": RefinableSchema(value_props(99))})
+    assert not refine.is_global_schema_substitution_enabled()
+
+
+def test_patch_hook_inside_patch_percent_works_without_global():
+    base = schema.dict({"x": PatchHookSchema(value_props(1))})
+    narrow = refine.dict({"x": refine.custom(PatchHookSchema(value_props(2)))})
+
+    assert not refine.is_global_schema_substitution_enabled()
+    res = base % narrow
+    assert res == schema.dict({"x": PatchHookSchema(value_props(102))})
+    assert not refine.is_global_schema_substitution_enabled()

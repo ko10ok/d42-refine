@@ -10,7 +10,7 @@ is imported.
 
 ```python
 from d42 import schema, validate
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 ```
 
 ## Common cases
@@ -34,7 +34,7 @@ assert validate(result, "bcdefghijk").has_errors()  # no "a"
 ```python
 base = schema.str.len(5, 10)
 
-result = base % (patch.str.len(7) & patch.str.contains("a"))
+result = base % (refine.str.len(7) & refine.str.contains("a"))
 # both patches are resolved independently against base
 
 assert not validate(result, "abcdefg").has_errors()
@@ -61,8 +61,8 @@ completed with the base first, so it inherits omitted properties.
 ```python
 base = schema.str.len(5, 10)
 
-base % (schema.str.len(7) & patch.str.contains("a"))
-# => schema.str.len(7) is complete, patch.str.contains("a") inherits len(5, 10)
+base % (schema.str.len(7) & refine.str.contains("a"))
+# => schema.str.len(7) is complete, refine.str.contains("a") inherits len(5, 10)
 
 base % (schema.str.len(7) & schema.str.contains("a"))
 # raises RefinementError: schema.str.contains("a") also allows shorter strings
@@ -91,7 +91,7 @@ index.
 ### Resolution errors point at the condition
 
 ```python
-schema.str("abc") % (patch.str.len(3) & patch.str.contains("d"))
+schema.str("abc") % (refine.str.len(3) & refine.str.contains("d"))
 # raises RefinementError: $[1]: ...
 ```
 
@@ -100,7 +100,7 @@ schema.str("abc") % (patch.str.len(3) & patch.str.contains("d"))
 ```python
 conditions = schema.int % (schema.int.min(1) & schema.int.max(10))
 
-conditions % patch.int(5)
+conditions % refine.int(5)
 # => the pinned value 5 must satisfy both members
 ```
 
@@ -136,7 +136,7 @@ conditions % schema.str
   `EveryConditionError` (a `ValueError` and `TypeError`).
 - A resolved condition set that can not be narrowed raises `EveryError` (a
   `RefinementError`).
-- `patch.as_is`, `patch.absent`, `patch.required`, and raw data are rejected as
+- `refine.as_is`, `refine.absent`, `refine.required`, and raw data are rejected as
   conditions.
 - Compatibility and overlap of conditions are the user's responsibility. Empty
   intersections and incompatible kinds are allowed at construction time and are

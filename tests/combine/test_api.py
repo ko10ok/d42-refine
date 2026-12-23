@@ -9,7 +9,6 @@ from d42_refine import (
     EveryError,
     MultipleConditionsSchema,
     PatchBaseSchemaRequiredError,
-    patch,
     refine,
 )
 from d42_refine._combine import MultipleConditionsProps
@@ -66,7 +65,7 @@ def test_combine_flattens_nested_combine_on_the_left():
 
 def test_combine_rejects_as_is():
     with raises(ValueError, match="as_is"):
-        refine.every(patch.as_is)
+        refine.every(refine.as_is)
 
 
 @pytest.mark.parametrize("condition", [42, "value", {}, [], None])
@@ -83,6 +82,7 @@ def test_combine_schema_is_exported():
 
 def test_every_is_exported():
     from d42_refine import every as exported
+    from d42_refine import refine
     from d42_refine._combine import every as source
 
     assert exported is source
@@ -160,7 +160,7 @@ def test_combine_base_accepts_any_member_when_adding_condition():
 
 def test_combine_base_requires_resolution_for_patch_narrow():
     base = refine.every(schema.int.min(1), schema.int.max(10))
-    narrow = refine.every(patch.int.min(2), schema.int.max(8))
+    narrow = refine.every(refine.int.min(2), schema.int.max(8))
 
     with raises(PatchBaseSchemaRequiredError):
         refine(base, narrow)

@@ -432,7 +432,7 @@ def _complete_unordered(self: Any, current: Any, patch: Any,
         if is_absent_marker(element) or is_required_marker(element):
             raise make_refinement_error(
                 path,
-                "patch.absent and patch.required can not be used as unordered elements",
+                "refine.absent and refine.required can not be used as unordered elements",
             )
 
     result_concrete: List[Any] = list(base_shape.elements)

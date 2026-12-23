@@ -26,12 +26,8 @@ from d42_refine import (
     RefinementError,
     Refiner,
     every,
-    disable_schema_substitution,
-    enable_schema_substitution,
-    is_enabled,
     is_refinement,
     make_refinement_error,
-    patch,
     refine,
 )
 ```
@@ -49,22 +45,22 @@ from d42_refine import (
   sets are flattened. `&` works
   for schemas, patches, and mixed operands and is always enabled when
   `d42_refine` is imported.
-- `patch.int`, `patch.float`, `patch.str`, `patch.bytes`, `patch.bool`,
-  `patch.none`, `patch.date`, `patch.datetime`, `patch.uuid4`, `patch.list`,
-  `patch.dict`, `patch.any` — partial schemas. `patch.custom(schema_instance)`
+- `refine.int`, `refine.float`, `refine.str`, `refine.bytes`, `refine.bool`,
+  `refine.none`, `refine.date`, `refine.datetime`, `refine.uuid4`, `refine.list`,
+  `refine.dict`, `refine.any` — partial schemas. `refine.custom(schema_instance)`
   patches a custom schema.
-- `patch.as_is` — reuse the current schema. Use it as a list position or a
-  length bound. In `schema.dict`, `**patch.as_is` keeps every base key and
-  `**patch.as_is("a", "b")` keeps named keys. It is not valid inside
-  `patch.dict`, where omitted keys are inherited automatically.
-- `patch.absent` — remove an optional dict key or the `...` wildcard.
-- `patch.required` — make an optional dict key required without changing its
+- `refine.as_is` — reuse the current schema. Use it as a list position or a
+  length bound. In `schema.dict`, `**refine.as_is` keeps every base key and
+  `**refine.as_is("a", "b")` keeps named keys. It is not valid inside
+  `refine.dict`, where omitted keys are inherited automatically.
+- `refine.absent` — remove an optional dict key or the `...` wildcard.
+- `refine.required` — make an optional dict key required without changing its
   schema. On an unknown key with the `...` wildcard it gives `schema.any`.
 - `is_refinement(base, narrow) -> bool` — `True` if `refine` would succeed.
 - `RefinementError` — wider/incompatible/undecidable narrowing input. Message
   starts with a path such as `$['items'][0]: ...`.
 - `PatchConstructionError` — invalid patch construction (for example
-  `patch.as_is` inside `patch.dict`). Subclass of `ValueError`.
+  `refine.as_is` inside `refine.dict`). Subclass of `ValueError`.
 - `EveryError` — a resolved condition set can not be narrowed. Subclass of
   `RefinementError`.
 - `EveryConditionError` — invalid conditions passed to `every`.
@@ -73,9 +69,14 @@ from d42_refine import (
   or faked without a base schema. Apply them first with
   `refine(base, conditions)` or `base % conditions`. Subclass of `EveryError`
   and `TypeError`.
-- `enable_schema_substitution()` — enables `schema % schema` and
-  `schema % patch`. Off by default; stays enabled globally until
-  `disable_schema_substitution()`.
+- Partial schemas from `refine.*` work with `%` out of the box, including
+  nested schemas, hooks, `every`, and `&`. All related operator helpers live on
+  `refine`.
+- `refine.enable_global_schema_substitution()` — additionally enables
+  `schema % schema`. Off by default; stays enabled globally until
+  `refine.disable_global_schema_substitution()`.
+- `refine.is_global_schema_substitution_enabled()` — whether global schema
+  substitution is enabled.
 - `schema % value` is always the original d42 substitution.
 - `Refiner.refine(base, narrow, path=Nil)` and `Refiner.child_path(path, key)`
   are for custom `__d42_refine__` implementations.
@@ -84,7 +85,7 @@ from d42_refine import (
 
 ```python
 from d42 import optional, schema
-from d42_refine import patch, refine
+from d42_refine import refine
 
 refine(
     schema.dict({"id": schema.int, "name": schema.str}),
@@ -92,10 +93,10 @@ refine(
 )
 # => schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
 
-schema.dict({"id": schema.int.min(1).max(100), "name": schema.str}) % patch.dict({"id": patch.int.max(10)})
+schema.dict({"id": schema.int.min(1).max(100), "name": schema.str}) % refine.dict({"id": refine.int.max(10)})
 # => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 
-schema.dict({"id": schema.int.min(1), "name": schema.str}) % schema.dict({**patch.as_is, "id": schema.int.min(1).max(10)})
+schema.dict({"id": schema.int.min(1), "name": schema.str}) % schema.dict({**refine.as_is, "id": schema.int.min(1).max(10)})
 # => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 
 schema.str % schema.any(schema.str("3"), schema.str("4"))
@@ -113,13 +114,16 @@ schema.int % 5  # schema.int(5)
 - `list`: elements, `type`, `...`, lengths, and `unique` are merged.
 - `dict`: keys refined recursively; required/optional/absent and `...` only
   when allowed by the base. Omitted optional keys become absent when refining
-  with a full schema. A `patch.dict` instead inherits omitted keys. An absent
+  with a full schema. A `refine.dict` instead inherits omitted keys. An absent
   key remains visible in `repr` as `optional('<key>'): optional.absent`.
 - `any`: each branch is refined; an incompatible branch is an error. One branch
   collapses to that branch.
 - Nested dispatch: a plain schema nested inside a patch is complete, while a
-  nested `patch.*` remains partial. Raw data nested inside data or patches is
-  substituted, but schema leaves are refined at every level.
+  nested `refine.*` remains partial. Raw `dict` / `list` literals inside a
+  `refine.dict` / `refine.list` are partial recursively: omitted keys and
+  positions are inherited at every level, so intermediate levels need no
+  `refine.dict` / `refine.list` wrapper. Raw data nested inside data or patches
+  is substituted, but schema leaves are refined at every level.
 - `every`: every condition is resolved independently against the base. Schema
   conditions are complete and must not widen on their own; patch conditions are
   completed first and then strictly refined. Validation checks all conditions and
@@ -138,18 +142,20 @@ schema.int % 5  # schema.int(5)
 ## Patch semantics
 
 - Omitted scalar, list, and dict properties inherit from the current schema.
-- Use `patch.as_is` as a length bound to inherit it:
-  `patch.str.len(4, patch.as_is)` keeps the current maximum,
-  `patch.str.len(patch.as_is, 10)` keeps the current minimum.
-- In `patch.dict`, omitted keys are inherited. Use `patch.absent` to remove an
-  optional key or the `...` wildcard, and `patch.required` to require an
-  optional key. Removing a required key raises `RefinementError`.
-- `patch.as_is` inside `patch.dict` raises `PatchConstructionError` because
+- Use `refine.as_is` as a length bound to inherit it:
+  `refine.str.len(4, refine.as_is)` keeps the current maximum,
+  `refine.str.len(refine.as_is, 10)` keeps the current minimum.
+- In `refine.dict`, omitted keys are inherited. Use `refine.absent` to remove an
+  optional key or the `...` wildcard, and `refine.required` to require an
+  optional key. Removing a required key raises `RefinementError`. Plain
+  `dict` / `list` literals nested inside a patch are partial recursively; an
+  explicit `schema.dict` / `schema.list` inside a patch is complete.
+- `refine.as_is` inside `refine.dict` raises `PatchConstructionError` because
   omitted keys are already inherited.
-- List positions are patched positionally; use `patch.as_is` to keep one.
+- List positions are patched positionally; use `refine.as_is` to keep one.
 - `...` is allowed only where the current list has `...` at the same position.
 - New dict keys require an unconstrained base dict or the `...` wildcard.
-- An optional dict key may become required with `patch.required`; a required
+- An optional dict key may become required with `refine.required`; a required
   dict key may not be removed or made optional.
 - `value` and properties may coexist. Contradictions and empty ranges are
   rejected when the patch is applied.
@@ -169,7 +175,7 @@ from d42_refine import refine
 schema.numeric.min(1) % schema.numeric.min(5)
 ```
 
-`patch.numeric`, `patch.sdict`, and `patch.unordered` raise
+`refine.numeric`, `refine.sdict`, and `refine.unordered` raise
 `PatchConstructionError` until the matching module is imported; this avoids
 surprising auto-imports. See `docs/exp-types.md`.
 
@@ -199,7 +205,7 @@ class BoxSchema(Schema[Props]):
 A custom hook receives `refiner`, `narrow`, and `path`; it must return a new
 schema. Without a hook, equal schemas are a no-op and different classes fail.
 
-Custom schemas can also support `patch.custom(patch_schema)`:
+Custom schemas can also support `refine.custom(patch_schema)`:
 
 ```python
 class BoxSchema(Schema[BoxProps]):

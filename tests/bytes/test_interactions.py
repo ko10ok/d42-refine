@@ -1,12 +1,12 @@
 from d42 import schema
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 
 
 def test_bytes_patch_does_not_mix_with_str():
     with raises(RefinementError):
-        refine(schema.bytes, patch.str)
+        refine(schema.bytes, refine.str)
 
 
 def test_bytes_refines_with_any_branch():

@@ -1,12 +1,12 @@
 from d42 import schema
 
-from d42_refine import patch, refine
+from d42_refine import refine
 
 
 def test_alias_patch_preserves_alias_name():
     current = schema.alias("UserId", schema.int.min(1).max(10))
 
-    assert refine(current, patch.int.max(5)) == schema.alias(
+    assert refine(current, refine.int.max(5)) == schema.alias(
         "UserId",
         schema.int.min(1).max(5),
     )
@@ -15,7 +15,7 @@ def test_alias_patch_preserves_alias_name():
 def test_alias_patch_argument_preserves_current_alias_name():
     current = schema.alias("UserId", schema.int.min(1).max(10))
 
-    assert refine(current, patch.alias("PatchAlias", patch.int.max(5))) == schema.alias(
+    assert refine(current, refine.alias("PatchAlias", refine.int.max(5))) == schema.alias(
         "UserId",
         schema.int.min(1).max(5),
     )
@@ -26,8 +26,8 @@ def test_alias_patch_inside_dict_preserves_alias_name():
         "id": schema.alias("UserId", schema.int.min(1).max(10)),
         "name": schema.str,
     })
-    patch_schema = patch.dict({
-        "id": patch.int.max(5),
+    patch_schema = refine.dict({
+        "id": refine.int.max(5),
     })
 
     assert refine(current, patch_schema) == schema.dict({
@@ -42,6 +42,6 @@ def test_alias_patch_inside_any_preserves_alias_name():
         schema.str,
     )
 
-    res = refine(current, patch.any(patch.int.max(5)))
+    res = refine(current, refine.any(refine.int.max(5)))
 
     assert res == schema.alias("UserId", schema.int.min(1).max(5))

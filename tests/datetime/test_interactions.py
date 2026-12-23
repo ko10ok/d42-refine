@@ -4,7 +4,7 @@ from baby_steps import given, when
 from d42 import schema
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 
 
 def test_date_is_not_datetime_refinement_error():
@@ -17,7 +17,7 @@ def test_date_is_not_datetime_refinement_error():
 
 def test_datetime_patch_does_not_mix_with_date():
     with raises(RefinementError):
-        refine(schema.datetime, patch.date)
+        refine(schema.datetime, refine.date)
 
 
 def test_datetime_refines_with_any_branch():

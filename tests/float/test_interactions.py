@@ -1,12 +1,12 @@
 from d42 import schema
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 
 
 def test_float_patch_does_not_mix_with_int():
     with raises(RefinementError):
-        refine(schema.float, patch.int)
+        refine(schema.float, refine.int)
 
 
 def test_float_refines_with_any_branches():

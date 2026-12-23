@@ -4,13 +4,13 @@ import pytest
 from d42 import schema
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 
 
 @pytest.mark.parametrize(("current", "patch_schema"), [
-    (schema.int, patch.bool),
-    (schema.int, patch.float),
-    (schema.int.min(0).max(1), patch.bool),
+    (schema.int, refine.bool),
+    (schema.int, refine.float),
+    (schema.int.min(0).max(1), refine.bool),
 ])
 def test_int_patch_does_not_mix_types(current: Any, patch_schema: Any):
     with raises(RefinementError):

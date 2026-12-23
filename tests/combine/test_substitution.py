@@ -2,7 +2,7 @@ from d42 import schema, substitute, validate
 from d42.substitution.errors import SubstitutionError
 from pytest import raises
 
-from d42_refine import patch, refine
+from d42_refine import refine
 
 
 def test_combine_substitutes_value_into_each_member():
@@ -53,7 +53,7 @@ def test_substitution_after_patch_on_combine():
         schema.int.min(1),
         schema.int.max(10),
     ))
-    patched = refine(combination, patch.int(5))
+    patched = refine(combination, refine.int(5))
 
     result = substitute(patched, 5)
 
@@ -64,8 +64,8 @@ def test_substitution_after_patch_on_combine():
 
 def test_substitute_unresolved_combine_raises():
     unresolved = refine.every(
-        patch.str.len(3),
-        patch.str.contains("a"),
+        refine.str.len(3),
+        refine.str.contains("a"),
     )
 
     with raises(TypeError, match="base schema"):
@@ -84,8 +84,8 @@ def test_combine_substitution_rejects_value_failing_a_member():
 
 def test_combine_substitution_after_patches():
     combination = refine(schema.str, refine.every(
-        patch.str.len(3),
-        patch.str.contains("a"),
+        refine.str.len(3),
+        refine.str.contains("a"),
     ))
 
     result = substitute(combination, "abc")
@@ -98,7 +98,7 @@ def test_combine_substitution_after_patches():
 
 
 def test_substitution_after_patch():
-    patched = refine(schema.str.len(1, 5), patch.str.len(3))
+    patched = refine(schema.str.len(1, 5), refine.str.len(3))
 
     result = substitute(patched, "abc")
 
@@ -107,8 +107,8 @@ def test_substitution_after_patch():
 
 def test_combine_substitution_with_patch_value_members():
     combination = refine(schema.int, refine.every(
-        patch.int(5),
-        patch.int.min(1),
+        refine.int(5),
+        refine.int.min(1),
     ))
 
     result = substitute(combination, 5)
@@ -123,8 +123,8 @@ def test_combine_substitution_with_patch_value_members():
 
 def test_combine_substitution_rejects_wrong_type_for_patch_members():
     combination = refine(schema.str, refine.every(
-        patch.str.len(3),
-        patch.str.contains("a"),
+        refine.str.len(3),
+        refine.str.contains("a"),
     ))
 
     with raises(SubstitutionError):

@@ -23,12 +23,12 @@ refine(base, named_user)
 
 ```python
 from d42 import schema
-from d42_refine import patch, refine
+from d42_refine import refine
 
 base = schema.dict({"user": schema.str})
 
-base % patch.dict({
-    "user": patch.str.contains("@"),
+base % refine.dict({
+    "user": refine.str.contains("@"),
 })
 # => user must contain "@"
 ```
@@ -49,16 +49,19 @@ pip install d42-refine
 
 ### `%` is enabled globally
 
-- Enable once in your test setup with `enable_schema_substitution()`; call
-  `disable_schema_substitution()` to restore the default.
-- After that, `schema % schema` and `schema % patch` refine;
-  `schema % value` always remains ordinary d42 substitution.
+- Partial schemas from `refine.*` work with `%` out of the box:
+  `schema % refine.dict({...})`, `schema % refine.int.max(10)`, `every`, `&`
+  and nested schemas/hooks are handled as refinement.
+- Call `refine.enable_global_schema_substitution()` once in your test setup to
+  make `schema % schema` refine too; `refine.disable_global_schema_substitution()`
+  restores the default.
+- `schema % value` always remains ordinary d42 substitution.
 
 ```python
 # vedro.config.py
-from d42_refine import enable_schema_substitution
+from d42_refine import refine
 
-enable_schema_substitution()
+refine.enable_global_schema_substitution()
 ```
 
 ### Narrow a schema
@@ -76,15 +79,15 @@ base % schema.dict({"id": schema.int.min(1), "name": schema.str.len(1, 10)})
 ### Patch only what changes
 
 ```python
-from d42_refine import patch, refine
+from d42_refine import refine
 
 base = schema.dict({
     "id": schema.int.min(1).max(100),
     "name": schema.str,
 })
 
-base % patch.dict({
-    "id": patch.int.max(10),
+base % refine.dict({
+    "id": refine.int.max(10),
 })
 # => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 ```
@@ -93,7 +96,7 @@ base % patch.dict({
 
 ```python
 from d42 import schema
-from d42_refine import patch, refine
+from d42_refine import refine
 ```
 
 ### Only narrower or equal schemas
@@ -152,13 +155,13 @@ inside `refine.every` must be a narrower schema on its own. A patch inherits
 omitted scalar, list, and dict properties from the base (the current schema),
 then the completed result is checked for widening. The same rule applies
 recursively: a plain schema nested inside a patch is complete, while a nested
-`patch.*` stays partial.
+`refine.*` stays partial.
 
 Scalar patches inherit omitted bounds:
 
 ```python
 base = schema.int.min(1).max(100)
-base % patch.int.max(10)
+base % refine.int.max(10)
 # => schema.int.min(1).max(10)
 ```
 
@@ -166,22 +169,45 @@ Dict patches inherit omitted keys:
 
 ```python
 base = schema.dict({"id": schema.int.min(1), "name": schema.str})
-base % patch.dict({"id": patch.int.max(10)})
+base % refine.dict({"id": refine.int.max(10)})
 # => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 ```
+
+Inside `refine.dict`, plain `dict` and `list` literals are partial recursively,
+so intermediate levels need no `refine.dict` when nothing they change is
+omitted:
+
+```python
+base = schema.dict({
+    "data": schema.dict({
+        "user": schema.dict({"id": schema.int.min(1), "name": schema.str}),
+    }),
+})
+base % refine.dict({
+    "data": {
+        "user": {"id": refine.int.max(10)},
+    },
+})
+# => schema.dict({"data": schema.dict({
+#     "user": schema.dict({"id": schema.int.min(1).max(10), "name": schema.str}),
+# })})
+```
+
+An explicit `schema.dict` / `schema.list` inside a patch stays complete. See
+[nested patches](docs/patches.md#do-not-repeat-patch-at-every-nesting-level).
 
 The patch is completed with the base before narrowing:
 
 ```python
 base = schema.str.len(5, 10)
-base % patch.str.contains("a")
+base % refine.str.contains("a")
 # => schema.str.contains('a').len(5, 10)
 ```
 
-Use `patch.absent` to remove an optional key and `patch.required` to require an
+Use `refine.absent` to remove an optional key and `refine.required` to require an
 existing optional key.
 
-#### `patch.as_is` keeps the current piece
+#### `refine.as_is` keeps the current piece
 
 Use it when you want to keep the current base piece instead of narrowing it,
 for list positions and length bounds. In `schema.dict`, expand it to keep every
@@ -191,7 +217,7 @@ Keep one length bound:
 
 ```python
 base = schema.str.len(1, 500)
-base % patch.str.len(4, patch.as_is)
+base % refine.str.len(4, refine.as_is)
 # => schema.str.len(4, 500)
 ```
 
@@ -200,13 +226,13 @@ Keep all base dict keys while replacing only one:
 ```python
 base = schema.dict({"id": schema.int.min(1), "name": schema.str})
 base % schema.dict({
-    **patch.as_is,
+    **refine.as_is,
     "id": schema.int.min(1).max(10),
 })
 # => schema.dict({"id": schema.int.min(1).max(10), "name": schema.str})
 ```
 
-`patch.as_is` is not used inside `patch.dict`: omitted keys are inherited
+`refine.as_is` is not used inside `refine.dict`: omitted keys are inherited
 automatically.
 
 ### Multiple independent conditions
@@ -238,7 +264,7 @@ In a condition set, schemas are complete and patches remain partial:
 
 ```python
 base = schema.str.len(5, 10)
-base % (schema.str.len(7) & patch.str.contains("a"))
+base % (schema.str.len(7) & refine.str.contains("a"))
 ```
 
 Compatibility and overlap of conditions are your responsibility: `every` and
@@ -262,7 +288,7 @@ schema.int & schema.str
 
 - [Schema refinement](docs/refinement.md) — primitives, dicts, lists, `any`,
   aliases, errors, data and the `%` operator.
-- [Partial patches](docs/patches.md) — inheritance, `patch.as_is`, and nested
+- [Partial patches](docs/patches.md) — inheritance, `refine.as_is`, and nested
   patches.
 - [Multiple conditions](docs/multiple-conditions.md) — independent conditions,
   validation output, and patches inside condition sets.
@@ -275,20 +301,21 @@ schema.int & schema.str
 
 ### Why does `base % schema` not refine?
 
-Refinement through `%` is disabled by default, so `%` remains ordinary d42
-substitution. Call `enable_schema_substitution()` once in your Vedro config or
+Partial schemas from `refine.*` work with `%` without additional setup.
+To make `schema % schema` refine as well, call
+`refine.enable_global_schema_substitution()` once in your Vedro config or
 another file loaded before tests use `%` (see Quick start):
 
 ```python
 # vedro.config.py
-from d42_refine import enable_schema_substitution
+from d42_refine import refine
 
-enable_schema_substitution()
+refine.enable_global_schema_substitution()
 ```
 
-After that, `schema % schema` and `schema % patch` refine, while
-`schema % value` still performs ordinary d42 substitution. Call
-`disable_schema_substitution()` to restore the default.
+After that, `schema % schema` refines too, while `schema % value` still
+performs ordinary d42 substitution. Call
+`refine.disable_global_schema_substitution()` to restore the default.
 
 ### In what order do `%` and `&` apply?
 
@@ -313,12 +340,12 @@ Chained `&` needs no parentheses: `a & b & c`.
   conditions = refine.every(schema.str.len(3), schema.str.contains("a"))
   fake(schema.dict({"name": conditions}))  # raises NotImplementedError
   ```
-- A standalone `Patch` is not a schema, so `fake(patch.int.min(1))` raises
+- A standalone `Patch` is not a schema, so `fake(refine.int.min(1))` raises
   `TypeError`. Apply it with `refine` first:
 
   ```python
   base = schema.int.min(1)
-  fake(refine(base, patch.int.max(10)))  # works
+  fake(refine(base, refine.int.max(10)))  # works
   ```
 
 - Patch conditions require a base schema for refinement: apply them first with

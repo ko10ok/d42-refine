@@ -1,13 +1,13 @@
 from d42 import schema, validate
 from pytest import raises
 
-from d42_refine import MultipleConditionsSchema, RefinementError, patch, refine
+from d42_refine import MultipleConditionsSchema, RefinementError, refine
 
 
 def test_refine_plain_base_with_combine():
     result = refine(schema.str, refine.every(
-        patch.str.len(3),
-        patch.str.contains("a"),
+        refine.str.len(3),
+        refine.str.contains("a"),
     ))
 
     assert isinstance(result, MultipleConditionsSchema)
@@ -21,7 +21,7 @@ def test_refine_combine_with_patch():
         schema.int.max(10),
     ))
 
-    result = refine(combination, patch.int(5))
+    result = refine(combination, refine.int(5))
 
     assert isinstance(result, MultipleConditionsSchema)
     assert not validate(result, 5).has_errors()
@@ -47,7 +47,7 @@ def test_patch_on_combine_is_applied_to_each_member():
         schema.str.contains("b"),
     ))
 
-    result = refine(combination, patch.str.len(2))
+    result = refine(combination, refine.str.len(2))
 
     assert isinstance(result, MultipleConditionsSchema)
     assert not validate(result, "ab").has_errors()
@@ -57,7 +57,7 @@ def test_patch_on_combine_is_applied_to_each_member():
 
 def test_combine_nested_in_dict_patch():
     base = schema.dict({"name": schema.str})
-    partial = patch.dict({
+    partial = refine.dict({
         "name": refine.every(
             schema.str.len(3),
             schema.str.contains("a"),
@@ -73,7 +73,7 @@ def test_combine_nested_in_dict_patch():
 
 def test_combine_nested_in_list_patch():
     base = schema.list([schema.str])
-    partial = patch.list([
+    partial = refine.list([
         refine.every(
             schema.str.len(3),
             schema.str.contains("a"),
@@ -146,7 +146,7 @@ def test_patch_value_on_combine_is_applied_to_each_member():
         schema.int.max(10),
     ))
 
-    result = refine(combination, patch.int(5))
+    result = refine(combination, refine.int(5))
 
     assert not validate(result, 5).has_errors()
     assert validate(result, 6).has_errors()
@@ -160,19 +160,19 @@ def test_patch_on_combine_widening_raises_with_member_index():
     ))
 
     with raises(RefinementError) as exception:
-        refine(combination, patch.str.len(5))
+        refine(combination, refine.str.len(5))
 
     assert "$[0]" in str(exception.value)
 
 
 def test_patch_on_combine_nested_error_has_index_and_path():
     combination = refine(schema.dict({"x": schema.str.len(3)}), refine.every(
-        patch.dict({"x": patch.str.len(3)}),
-        patch.dict({"x": patch.str.contains("a")}),
+        refine.dict({"x": refine.str.len(3)}),
+        refine.dict({"x": refine.str.contains("a")}),
     ))
 
     with raises(RefinementError) as exception:
-        refine(combination, patch.dict({"x": patch.str.len(5)}))
+        refine(combination, refine.dict({"x": refine.str.len(5)}))
 
     text = str(exception.value)
 
@@ -182,22 +182,22 @@ def test_patch_on_combine_nested_error_has_index_and_path():
 
 def test_patch_unresolved_combine_raises():
     unresolved = refine.every(
-        patch.str.len(3),
-        patch.str.contains("a"),
+        refine.str.len(3),
+        refine.str.contains("a"),
     )
 
     with raises(TypeError, match="base schema"):
-        refine(unresolved, patch.str.len(2))
+        refine(unresolved, refine.str.len(2))
 
 
 def test_refine_unresolved_combine_raises():
     unresolved = refine.every(
-        patch.str.len(3),
-        patch.str.contains("a"),
+        refine.str.len(3),
+        refine.str.contains("a"),
     )
 
     with raises(TypeError, match="base schema"):
-        refine(unresolved, patch.str.len(2))
+        refine(unresolved, refine.str.len(2))
 
 
 def test_refine_combine_with_unresolved_patch_combine_raises():
@@ -206,8 +206,8 @@ def test_refine_combine_with_unresolved_patch_combine_raises():
         schema.str.contains("a"),
     ))
     patch_combine = refine.every(
-        patch.str.contains("b"),
-        patch.str.contains("c"),
+        refine.str.contains("b"),
+        refine.str.contains("c"),
     )
 
     with raises(TypeError, match="base schema"):
@@ -288,7 +288,7 @@ def test_combine_refined_by_combine_through_patch_dict_multiplies_conditions():
             schema.str.contains("c"),
         ),
     })
-    narrow = patch.dict({
+    narrow = refine.dict({
         "key": refine.every(
             schema.str.contains("d"),
             schema.str.contains("e"),
@@ -315,7 +315,7 @@ def test_nested_combine_as_base_patched_inside_dict():
         ),
     })
 
-    result = refine(base, patch.dict({"x": patch.str.len(3)}))
+    result = refine(base, refine.dict({"x": refine.str.len(3)}))
 
     assert not validate(result, {"x": "abc"}).has_errors()
     assert validate(result, {"x": "abcd"}).has_errors()

@@ -1,7 +1,7 @@
 from d42 import optional, schema, validate
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 
 
 def test_nested_dict_list_patch():
@@ -14,10 +14,10 @@ def test_nested_dict_list_patch():
             "active": schema.bool,
         }),
     })
-    patch_schema = patch.dict({
-        "user": patch.dict({
-            "id": patch.int.max(10),
-            "tags": patch.list([patch.str.len(1, 5)]),
+    patch_schema = refine.dict({
+        "user": refine.dict({
+            "id": refine.int.max(10),
+            "tags": refine.list([refine.str.len(1, 5)]),
         }),
     })
 
@@ -55,10 +55,10 @@ def test_nested_error_contains_full_path():
             }),
         ]),
     })
-    patch_schema = patch.dict({
-        "users": patch.list([
-            patch.dict({
-                "id": patch.int.min(0),
+    patch_schema = refine.dict({
+        "users": refine.list([
+            refine.dict({
+                "id": refine.int.min(0),
             }),
         ]),
     })
@@ -77,7 +77,7 @@ def test_nested_optional_key_is_inherited_by_default():
         "id": schema.int,
         optional("deleted_at"): schema.str,
     })
-    patch_schema = patch.dict({})
+    patch_schema = refine.dict({})
 
     res = refine(current, patch_schema)
 
@@ -92,7 +92,7 @@ def test_dict_patch_nested_value_error_has_key_path():
     })
 
     with raises(RefinementError) as exception:
-        refine(current, patch.dict({"id": patch.int.min(0)}))
+        refine(current, refine.dict({"id": refine.int.min(0)}))
 
     assert "id" in str(exception.value)
 
@@ -104,9 +104,9 @@ def test_dict_patch_nested_dict_and_list_error_path():
             "tags": schema.list([schema.str.len(2)]),
         }),
     })
-    patch_schema = patch.dict({
-        "user": patch.dict({
-            "tags": patch.list([patch.str.len(1)]),
+    patch_schema = refine.dict({
+        "user": refine.dict({
+            "tags": refine.list([refine.str.len(1)]),
         }),
     })
 
@@ -125,7 +125,7 @@ def test_dict_patch_supports_non_string_keys():
         (1, 2): schema.str,
     })
 
-    assert refine(current, patch.dict({1: patch.int.max(5)})) == schema.dict({
+    assert refine(current, refine.dict({1: refine.int.max(5)})) == schema.dict({
         1: schema.int.min(1).max(5),
         (1, 2): schema.str,
     })
@@ -140,7 +140,7 @@ def test_dict_patch_nested_schema_is_complete():
     })
 
     with raises(RefinementError):
-        refine(current, patch.dict({
+        refine(current, refine.dict({
             "user": schema.dict({"id": schema.int.min(1)}),
         }))
 
@@ -153,7 +153,7 @@ def test_dict_patch_nested_schema_can_narrow_when_complete():
         }),
     })
 
-    result = refine(current, patch.dict({
+    result = refine(current, refine.dict({
         "user": schema.dict({
             "id": schema.int.min(1),
             "name": schema.str,
@@ -176,8 +176,8 @@ def test_dict_patch_nested_patch_is_still_partial():
         }),
     })
 
-    result = refine(current, patch.dict({
-        "user": patch.dict({"id": patch.int.min(1)}),
+    result = refine(current, refine.dict({
+        "user": refine.dict({"id": refine.int.min(1)}),
     }))
 
     assert result == schema.dict({

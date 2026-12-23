@@ -2,12 +2,7 @@ from baby_steps import given, then, when
 from d42 import schema, validate
 from pytest import raises
 
-from d42_refine import (
-    RefinementError,
-    disable_schema_substitution,
-    enable_schema_substitution,
-    refine,
-)
+from d42_refine import RefinementError, refine
 
 
 def test_any_single_branch_is_collapsed():
@@ -53,11 +48,11 @@ def test_any_branch_splitting_with_operator():
         narrow = schema.any(schema.str("3"), schema.str("4"))
 
     with when:
-        enable_schema_substitution()
+        refine.enable_global_schema_substitution()
         try:
             res = base % narrow
         finally:
-            disable_schema_substitution()
+            refine.disable_global_schema_substitution()
 
     with then:
         assert res == schema.any(schema.str("3"), schema.str("4"))

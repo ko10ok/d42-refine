@@ -7,7 +7,7 @@ from d42.substitution import substitute
 from d42.substitution.errors import SubstitutionError
 from pytest import raises
 
-from d42_refine import RefinementError, is_refinement, patch, refine
+from d42_refine import RefinementError, is_refinement, refine
 
 
 def test_data_refinement_is_substitution():
@@ -47,12 +47,12 @@ def test_data_refinement_supports_ellipsis():
     ),
     (
         schema.list(schema.int),
-        [patch.int(2)],
+        [refine.int(2)],
         schema.list([schema.int(2)]),
     ),
     (
         schema.list,
-        [patch.int(2), schema.int(3), 4],
+        [refine.int(2), schema.int(3), 4],
         schema.list([schema.int(2), schema.int(3), schema.int(4)]),
     ),
     (
@@ -86,7 +86,7 @@ def test_data_refinement_supports_ellipsis():
     ),
     (
         schema.list([schema.int, ...]),
-        [1, patch.int.min(2)],
+        [1, refine.int.min(2)],
         schema.list([schema.int(1), schema.int.min(2)]),
     ),
     (
@@ -177,7 +177,7 @@ def test_list_data_refinement_body_with_patch_inside_zone():
         base = schema.list([..., schema.int, ...])
 
     with when:
-        res = refine(base, [patch.int.min(2), "x"])
+        res = refine(base, [refine.int.min(2), "x"])
 
     with then:
         assert res == schema.list([schema.int.min(2), schema.str("x")])

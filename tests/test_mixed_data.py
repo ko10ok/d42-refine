@@ -3,7 +3,7 @@ from typing import Any
 from d42 import schema
 from pytest import raises
 
-from d42_refine import RefinementError, patch, refine
+from d42_refine import RefinementError, refine
 
 
 def _base_dict() -> Any:
@@ -47,7 +47,7 @@ def test_data_can_contain_nested_schema_deeply():
 
 
 def test_patch_can_contain_nested_data():
-    result = refine(_base_dict(), patch.dict({
+    result = refine(_base_dict(), refine.dict({
         "id": 5,
         "user": {
             "name": "bob",
@@ -101,7 +101,7 @@ def test_list_patch_can_contain_nested_data():
         schema.dict({"name": schema.str.len(1, 20)}),
     ])
 
-    result = refine(base, patch.list([
+    result = refine(base, refine.list([
         5,
         {"name": "bob"},
     ]))
@@ -144,7 +144,7 @@ def test_list_ellipsis_data_can_contain_nested_schema_list():
 def test_list_ellipsis_data_can_contain_nested_patch_dict():
     base = schema.list([schema.int, ...])
 
-    result = refine(base, [1, {"id": patch.int.min(2)}])
+    result = refine(base, [1, {"id": refine.int.min(2)}])
 
     assert result == schema.list([
         schema.int(1),
@@ -178,3 +178,210 @@ def test_any_data_can_contain_nested_schema():
     result = refine(schema.any, {"name": schema.str("bob")})
 
     assert result == schema.dict({"name": schema.str("bob")})
+
+
+def _deep_base() -> Any:
+    return schema.dict({
+        "version": schema.int.min(1).max(10),
+        "data": schema.dict({
+            "meta": schema.dict({"source": schema.str}),
+            "user": schema.dict({
+                "id": schema.int.min(1).max(100),
+                "name": schema.str.len(1, 20),
+            }),
+        }),
+    })
+
+
+def test_patch_data_patch_deep_keeps_omitted_keys():
+    result = refine(_deep_base(), refine.dict({
+        "data": {
+            "user": {"id": refine.int.max(10)},
+        },
+    }))
+
+    assert result == schema.dict({
+        "version": schema.int.min(1).max(10),
+        "data": schema.dict({
+            "meta": schema.dict({"source": schema.str}),
+            "user": schema.dict({
+                "id": schema.int.min(1).max(10),
+                "name": schema.str.len(1, 20),
+            }),
+        }),
+    })
+
+
+def test_patch_data_schema_deep_is_complete():
+    with raises(RefinementError):
+        refine(_deep_base(), refine.dict({
+            "data": {
+                "user": schema.dict({"id": schema.int.min(1)}),
+            },
+        }))
+
+
+def test_patch_data_schema_deep_can_narrow():
+    result = refine(_deep_base(), refine.dict({
+        "data": {
+            "user": schema.dict({
+                "id": schema.int.min(1).max(50),
+                "name": schema.str.len(1, 10),
+            }),
+        },
+    }))
+
+    assert result == schema.dict({
+        "version": schema.int.min(1).max(10),
+        "data": schema.dict({
+            "meta": schema.dict({"source": schema.str}),
+            "user": schema.dict({
+                "id": schema.int.min(1).max(50),
+                "name": schema.str.len(1, 10),
+            }),
+        }),
+    })
+
+
+def test_patch_data_schema_deep_rejects_widening():
+    with raises(RefinementError):
+        refine(_deep_base(), refine.dict({
+            "data": {
+                "user": schema.dict({
+                    "id": schema.int.min(1),
+                    "name": schema.str.len(1, 30),
+                }),
+            },
+        }))
+
+
+def test_raw_data_data_data_is_partial_at_every_level():
+    result = refine(_deep_base(), {
+        "data": {
+            "user": {
+                "id": schema.int.min(2).max(50),
+            },
+        },
+    })
+
+    assert result == schema.dict({
+        "version": schema.int.min(1).max(10),
+        "data": schema.dict({
+            "meta": schema.dict({"source": schema.str}),
+            "user": schema.dict({
+                "id": schema.int.min(2).max(50),
+                "name": schema.str.len(1, 20),
+            }),
+        }),
+    })
+
+
+def test_mixed_patch_and_schema_branches_in_one_patch():
+    base = schema.dict({
+        "data": schema.dict({
+            "draft": schema.dict({
+                "id": schema.int.min(1).max(100),
+                "name": schema.str,
+            }),
+            "published": schema.dict({
+                "id": schema.int.min(1).max(100),
+                "name": schema.str,
+            }),
+        }),
+    })
+
+    result = refine(base, refine.dict({
+        "data": {
+            "draft": {"id": refine.int.max(10)},
+            "published": schema.dict({
+                "id": schema.int.min(1).max(50),
+                "name": schema.str,
+            }),
+        },
+    }))
+
+    assert result == schema.dict({
+        "data": schema.dict({
+            "draft": schema.dict({
+                "id": schema.int.min(1).max(10),
+                "name": schema.str,
+            }),
+            "published": schema.dict({
+                "id": schema.int.min(1).max(50),
+                "name": schema.str,
+            }),
+        }),
+    })
+
+
+def test_patch_data_list_patch_deep():
+    base = schema.dict({
+        "items": schema.list([
+            schema.dict({
+                "id": schema.int.min(1).max(100),
+                "name": schema.str.len(1, 20),
+            }),
+        ]),
+    })
+
+    result = refine(base, refine.dict({
+        "items": [
+            {"id": refine.int.max(10)},
+        ],
+    }))
+
+    assert result == schema.dict({
+        "items": schema.list([
+            schema.dict({
+                "id": schema.int.min(1).max(10),
+                "name": schema.str.len(1, 20),
+            }),
+        ]),
+    })
+
+
+def test_patch_data_list_schema_deep_is_complete():
+    base = schema.dict({
+        "items": schema.list([
+            schema.dict({
+                "id": schema.int.min(1).max(100),
+                "name": schema.str,
+            }),
+        ]),
+    })
+
+    with raises(RefinementError):
+        refine(base, refine.dict({
+            "items": [
+                schema.dict({"id": schema.int.min(1)}),
+            ],
+        }))
+
+
+def test_patch_data_list_schema_deep_can_narrow():
+    base = schema.dict({
+        "items": schema.list([
+            schema.dict({
+                "id": schema.int.min(1).max(100),
+                "name": schema.str,
+            }),
+        ]),
+    })
+
+    result = refine(base, refine.dict({
+        "items": [
+            schema.dict({
+                "id": schema.int.min(1).max(50),
+                "name": schema.str,
+            }),
+        ],
+    }))
+
+    assert result == schema.dict({
+        "items": schema.list([
+            schema.dict({
+                "id": schema.int.min(1).max(50),
+                "name": schema.str,
+            }),
+        ]),
+    })
