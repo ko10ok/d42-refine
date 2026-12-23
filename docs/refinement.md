@@ -152,17 +152,22 @@ schema.dict({"user": schema.dict({"id": schema.int.min(1)})}) % schema.dict({"us
 
 ### `%` operator
 
-Partial schemas such as `schema % refine.dict(...)` refine out of the box.
-`schema % value` always uses d42 substitution; for `schema % schema` enable
-global schema substitution first:
+Partial schemas from `refine.*` work with `%` without setup; only
+`schema % schema` does not work without global schema substitution enabled.
+`schema % value` always uses d42 substitution.
 
 ```python
+from d42 import schema
+from d42_refine import refine
+
+schema.dict({"id": schema.int.min(1).max(100)}) % refine.dict({"id": schema.int.min(5).max(10)})
+# works without global schema substitution
+
+refine.enable_global_schema_substitution()
+
 schema.int % 42  # schema.int(42) — ordinary d42 substitution
 
-# for schema % schema:
-refine.enable_global_schema_substitution()
 schema.int.min(1) % schema.int.min(10).max(20)  # schema.int.min(10).max(20)
-refine.disable_global_schema_substitution()
 ```
 
 ## Limitations
